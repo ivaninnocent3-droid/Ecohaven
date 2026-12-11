@@ -36,7 +36,7 @@ processResources {
     inputs.property "version", version
 
     filesMatching("fabric.mod.json") {
-        // Keep your existing contents here
+        expand "version": version
     }
 }
 

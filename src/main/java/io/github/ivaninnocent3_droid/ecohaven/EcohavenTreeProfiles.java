@@ -259,35 +259,35 @@ public final class EcohavenTreeProfiles {
                     "forest",
                     "forest",
                     "trees_birch_and_oak_leaf_litter",
-                    10, 0.10F, 1
+                    16, 0.10F, 1
             ),
 
             oakProfile(
                     "birch_forest",
                     "birch_forest",
                     "trees_birch",
-                    10, 0.10F, 1
+                    16, 0.10F, 1
             ),
 
             oakProfile(
                     "flower_forest",
                     "flower_forest",
                     "trees_flower_forest",
-                    6, 0.10F, 1
+                    9, 0.10F, 1
             ),
 
             oakProfile(
                     "dappled_forest",
                     "dappled_forest",
                     "trees_dappled_forest",
-                    6, 0.0F, 0
+                    9, 0.0F, 0
             ),
 
             oakProfile(
                     "windswept_forest",
                     "windswept_forest",
                     "trees_windswept_forest",
-                    3, 0.10F, 1
+                    5, 0.10F, 1
             ),
 
             // ------------------------------------------------------------
@@ -298,7 +298,7 @@ public final class EcohavenTreeProfiles {
                     "grove",
                     "grove",
                     "trees_grove",
-                    10, 0.10F, 1
+                    16, 0.10F, 1
             ),
 
             oakProfile(
@@ -330,7 +330,7 @@ public final class EcohavenTreeProfiles {
                     "cherry_grove",
                     "cherry_grove",
                     "trees_cherry",
-                    10, 0.10F, 1
+                    16, 0.10F, 1
             ),
 
             // ------------------------------------------------------------

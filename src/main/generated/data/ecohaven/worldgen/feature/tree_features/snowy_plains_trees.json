@@ -14,25 +14,37 @@
   "templates": [
     {
       "data": {
-        "id": "ecohaven:trees/oak_01"
+        "id": "ecohaven:trees/oak_05"
       },
       "weight": 1
     },
     {
       "data": {
-        "id": "ecohaven:trees/oak_02"
+        "id": "ecohaven:trees/oak_06"
       },
       "weight": 1
     },
     {
       "data": {
-        "id": "ecohaven:trees/oak_03"
+        "id": "ecohaven:trees/oak_07"
       },
       "weight": 1
     },
     {
       "data": {
-        "id": "ecohaven:trees/oak_04"
+        "id": "ecohaven:trees/oak_08"
+      },
+      "weight": 1
+    },
+    {
+      "data": {
+        "id": "ecohaven:trees/oak_09"
+      },
+      "weight": 1
+    },
+    {
+      "data": {
+        "id": "ecohaven:trees/oak_10"
       },
       "weight": 1
     }
