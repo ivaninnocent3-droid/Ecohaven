@@ -91,6 +91,72 @@ public class EcohavenWorldFeatures {
                     )
             );
         }
+        // Fallen logs use the same vanilla NBT TemplateFeature mechanism as trees.
+        // Their templates are discovered during datagen, not at runtime.
+        Map<String, List<EcohavenGroundFeatureCatalog.LogTemplate>> logCatalog =
+                EcohavenGroundFeatureCatalog.discover();
+
+        for (EcohavenGroundFeatureProfiles.LogSpawn logSpawn :
+                EcohavenGroundFeatureProfiles.allLogSpawns()) {
+
+            WeightedList.Builder<TemplateFeature.TemplateEntry> templates =
+                    new WeightedList.Builder<>();
+
+            for (EcohavenGroundFeatureProfiles.FamilySpawn family :
+                    logSpawn.families()) {
+
+                List<EcohavenGroundFeatureCatalog.LogTemplate> variants =
+                        logCatalog.get(family.family());
+
+                if (variants == null || variants.isEmpty()) {
+                    throw new IllegalStateException(
+                            "Fallen-log family '" + family.family()
+                                    + "' is configured for spawn '"
+                                    + logSpawn.id()
+                                    + "' but no matching NBT templates were discovered."
+                    );
+                }
+
+                Set<String> discoveredVariants = new HashSet<>();
+
+                for (EcohavenGroundFeatureCatalog.LogTemplate variant : variants) {
+                    discoveredVariants.add(variant.variant());
+
+                    int variantWeight = family.variantWeights()
+                            .getOrDefault(variant.variant(), 1);
+                    int finalWeight = Math.multiplyExact(
+                            family.weight(),
+                            variantWeight
+                    );
+
+                    templates.add(
+                            TemplateFeature.TemplateEntry.of(variant.template()),
+                            finalWeight
+                    );
+                }
+
+                for (String configuredVariant : family.variantWeights().keySet()) {
+                    if (!discoveredVariants.contains(configuredVariant)) {
+                        throw new IllegalStateException(
+                                "Fallen-log variant '" + family.family()
+                                        + "_" + configuredVariant
+                                        + "' is configured for spawn '"
+                                        + logSpawn.id()
+                                        + "' but no matching NBT template exists."
+                        );
+                    }
+                }
+            }
+
+            context.register(
+                    logSpawn.featureKey(),
+                    new TemplateFeature(
+                            templates.build(),
+                            java.util.Optional.of(Holder.direct(processors))
+                    )
+            );
+        }
+
         context.register(
                 WoodlandSurfaceFeature.FEATURE_KEY,
                 new WoodlandSurfaceFeature()

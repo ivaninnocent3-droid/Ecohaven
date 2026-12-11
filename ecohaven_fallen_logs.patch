@@ -1,0 +1,425 @@
+diff --git a/src/main/java/io/github/ivaninnocent3_droid/ecohaven/EcohavenGroundFeatureProfiles.java b/src/main/java/io/github/ivaninnocent3_droid/ecohaven/EcohavenGroundFeatureProfiles.java
+new file mode 100644
+--- /dev/null
++++ b/src/main/java/io/github/ivaninnocent3_droid/ecohaven/EcohavenGroundFeatureProfiles.java
+@@ -0,0 +1,145 @@
++package io.github.ivaninnocent3_droid.ecohaven;
++
++import java.util.List;
++import java.util.Map;
++
++import net.minecraft.core.registries.Registries;
++import net.minecraft.resources.Identifier;
++import net.minecraft.resources.ResourceKey;
++import net.minecraft.world.level.biome.Biome;
++
++/**
++ * Biome-specific spawn settings for NBT-based ground details.
++ *
++ * Fallen logs are deliberately kept separate from tree placement and
++ * surface-block replacement. Each spawn controls its own family weights
++ * and number of placement attempts per chunk.
++ */
++public final class EcohavenGroundFeatureProfiles {
++
++    private EcohavenGroundFeatureProfiles() {}
++
++    public record FamilySpawn(
++            String family,
++            int weight,
++            Map<String, Integer> variantWeights
++    ) {
++        public FamilySpawn {
++            if (family == null || family.isBlank()) {
++                throw new IllegalArgumentException(
++                        "Ground-feature family cannot be blank"
++                );
++            }
++            if (weight < 1) {
++                throw new IllegalArgumentException(
++                        "Ground-feature family weight must be at least 1"
++                );
++            }
++
++            variantWeights = Map.copyOf(variantWeights);
++            variantWeights.forEach((variant, variantWeight) -> {
++                if (variant == null || variant.isBlank()) {
++                    throw new IllegalArgumentException(
++                            "Ground-feature variant cannot be blank"
++                    );
++                }
++                if (variantWeight == null || variantWeight < 1) {
++                    throw new IllegalArgumentException(
++                            "Ground-feature variant weight must be at least 1: "
++                                    + family + "_" + variant
++                    );
++                }
++            });
++        }
++
++        public static FamilySpawn family(String family) {
++            return new FamilySpawn(family, 1, Map.of());
++        }
++
++        public static FamilySpawn family(
++                String family,
++                int weight,
++                Map<String, Integer> variantWeights
++        ) {
++            return new FamilySpawn(family, weight, variantWeights);
++        }
++    }
++
++    public record LogSpawn(
++            String id,
++            ResourceKey<Biome> biome,
++            List<FamilySpawn> families,
++            int attemptsPerChunk
++    ) {
++        public LogSpawn {
++            if (id == null || id.isBlank()) {
++                throw new IllegalArgumentException(
++                        "Fallen-log spawn id cannot be blank"
++                );
++            }
++            families = List.copyOf(families);
++            if (families.isEmpty()) {
++                throw new IllegalArgumentException(
++                        "Fallen-log spawn must have at least one family: " + id
++                );
++            }
++            if (attemptsPerChunk < 1) {
++                throw new IllegalArgumentException(
++                        "Fallen-log attempts must be at least 1: " + id
++                );
++            }
++        }
++
++        public ResourceKey<net.minecraft.world.level.levelgen.feature.Feature>
++                featureKey() {
++            return ResourceKey.create(
++                    Registries.FEATURE,
++                    Ecohaven.id("ground_features/fallen_logs/" + id)
++            );
++        }
++
++        public ResourceKey<net.minecraft.world.level.levelgen.placement.PlacedFeature>
++                placedFeatureKey() {
++            return ResourceKey.create(
++                    Registries.PLACED_FEATURE,
++                    Ecohaven.id("ground_feature_placements/fallen_logs/" + id)
++            );
++        }
++    }
++
++    private static ResourceKey<Biome> biome(String path) {
++        return ResourceKey.create(
++                Registries.BIOME,
++                Identifier.fromNamespaceAndPath("minecraft", path)
++        );
++    }
++
++    private static LogSpawn oakLog(
++            String id,
++            String biome,
++            int attemptsPerChunk
++    ) {
++        return new LogSpawn(
++                id,
++                biome(biome),
++                List.of(FamilySpawn.family("oak")),
++                attemptsPerChunk
++        );
++    }
++
++    /*
++     * First implementation: oak logs in temperate woodland biomes.
++     * Add birch, spruce, jungle and other families once their NBT templates
++     * have been created in the corresponding family directory.
++     */
++    private static final List<LogSpawn> LOG_SPAWNS = List.of(
++            oakLog("forest_oak_logs", "forest", 1),
++            oakLog("flower_forest_oak_logs", "flower_forest", 1),
++            oakLog("dappled_forest_oak_logs", "dappled_forest", 1),
++            oakLog("windswept_forest_oak_logs", "windswept_forest", 1)
++    );
++
++    public static List<LogSpawn> allLogSpawns() {
++        return LOG_SPAWNS;
++    }
++}
+diff --git a/src/main/java/io/github/ivaninnocent3_droid/ecohaven/EcohavenGroundFeatureCatalog.java b/src/main/java/io/github/ivaninnocent3_droid/ecohaven/EcohavenGroundFeatureCatalog.java
+new file mode 100644
+--- /dev/null
++++ b/src/main/java/io/github/ivaninnocent3_droid/ecohaven/EcohavenGroundFeatureCatalog.java
+@@ -0,0 +1,137 @@
++package io.github.ivaninnocent3_droid.ecohaven;
++
++import java.io.IOException;
++import java.nio.file.Files;
++import java.nio.file.Path;
++import java.util.ArrayList;
++import java.util.Comparator;
++import java.util.LinkedHashMap;
++import java.util.List;
++import java.util.Map;
++import java.util.regex.Matcher;
++import java.util.regex.Pattern;
++
++import net.minecraft.resources.Identifier;
++
++/**
++ * Discovers fallen-log NBT templates during datagen only.
++ *
++ * Naming convention: <family>_<number>.nbt
++ * Examples: oak_01.nbt, oak_02.nbt, birch_01.nbt
++ *
++ * Templates live in:
++ * data/ecohaven/structure/ground_features/fallen_logs/
++ * No filesystem scanning occurs during normal game runtime.
++ */
++public final class EcohavenGroundFeatureCatalog {
++
++    private static final String RESOURCE_PATH =
++            "src/main/resources/data/ecohaven/structure/ground_features/fallen_logs";
++
++    private static final Pattern TEMPLATE_PATTERN =
++            Pattern.compile("^(.+)_([0-9]+)\\.nbt$");
++
++    private EcohavenGroundFeatureCatalog() {}
++
++    public record LogTemplate(
++            String family,
++            String variant,
++            Identifier template
++    ) {}
++
++    public static Map<String, List<LogTemplate>> discover() {
++        Path root = findTemplateRoot();
++        Map<String, List<LogTemplate>> families = new LinkedHashMap<>();
++
++        try (var paths = Files.list(root)) {
++            paths
++                    .filter(Files::isRegularFile)
++                    .filter(path -> path.getFileName().toString().endsWith(".nbt"))
++                    .sorted(Comparator.comparing(path -> path.getFileName().toString()))
++                    .forEach(path -> addTemplate(families, path));
++        } catch (IOException exception) {
++            throw new IllegalStateException(
++                    "Could not scan fallen-log templates at "
++                            + root.toAbsolutePath(),
++                    exception
++            );
++        }
++
++        if (families.isEmpty()) {
++            throw new IllegalStateException(
++                    "No fallen-log NBT templates were found in "
++                            + root.toAbsolutePath()
++                            + ". Add at least one file such as oak_01.nbt."
++            );
++        }
++
++        families.values().forEach(list ->
++                list.sort(Comparator.comparingInt(template ->
++                        variantNumber(template.variant())))
++        );
++
++        return Map.copyOf(families);
++    }
++
++    private static Path findTemplateRoot() {
++        Path current = Path.of("").toAbsolutePath().normalize();
++
++        while (current != null) {
++            Path candidate = current.resolve(RESOURCE_PATH);
++            if (Files.isDirectory(candidate)) {
++                return candidate;
++            }
++            current = current.getParent();
++        }
++
++        throw new IllegalStateException(
++                "Could not locate the fallen-log template directory. Expected '"
++                        + RESOURCE_PATH + "' above the datagen working directory."
++        );
++    }
++
++    private static void addTemplate(
++            Map<String, List<LogTemplate>> families,
++            Path path
++    ) {
++        String filename = path.getFileName().toString();
++        Matcher matcher = TEMPLATE_PATTERN.matcher(filename);
++
++        if (!matcher.matches()) {
++            throw new IllegalStateException(
++                    "Invalid fallen-log template filename: " + filename
++                            + ". Expected <family>_<number>.nbt"
++            );
++        }
++
++        String family = matcher.group(1);
++        String variant = matcher.group(2);
++        if (family.isBlank()) {
++            throw new IllegalStateException(
++                    "Invalid fallen-log family in filename: " + filename
++            );
++        }
++
++        Identifier template = Ecohaven.id(
++                "ground_features/fallen_logs/" + filename.substring(
++                        0,
++                        filename.length() - ".nbt".length()
++                )
++        );
++
++        families
++                .computeIfAbsent(family, ignored -> new ArrayList<>())
++                .add(new LogTemplate(family, variant, template));
++    }
++
++    private static int variantNumber(String variant) {
++        try {
++            return Integer.parseInt(variant);
++        } catch (NumberFormatException exception) {
++            throw new IllegalStateException(
++                    "Invalid numeric fallen-log variant: " + variant,
++                    exception
++            );
++        }
++    }
++}
+diff --git a/src/main/java/io/github/ivaninnocent3_droid/ecohaven/EcohavenWorldFeatures.java b/src/main/java/io/github/ivaninnocent3_droid/ecohaven/EcohavenWorldFeatures.java
+--- a/src/main/java/io/github/ivaninnocent3_droid/ecohaven/EcohavenWorldFeatures.java
++++ b/src/main/java/io/github/ivaninnocent3_droid/ecohaven/EcohavenWorldFeatures.java
+@@ -91,6 +91,72 @@
+                     )
+             );
+         }
++        // Fallen logs use the same vanilla NBT TemplateFeature mechanism as trees.
++        // Their templates are discovered during datagen, not at runtime.
++        Map<String, List<EcohavenGroundFeatureCatalog.LogTemplate>> logCatalog =
++                EcohavenGroundFeatureCatalog.discover();
++
++        for (EcohavenGroundFeatureProfiles.LogSpawn logSpawn :
++                EcohavenGroundFeatureProfiles.allLogSpawns()) {
++
++            WeightedList.Builder<TemplateFeature.TemplateEntry> templates =
++                    new WeightedList.Builder<>();
++
++            for (EcohavenGroundFeatureProfiles.FamilySpawn family :
++                    logSpawn.families()) {
++
++                List<EcohavenGroundFeatureCatalog.LogTemplate> variants =
++                        logCatalog.get(family.family());
++
++                if (variants == null || variants.isEmpty()) {
++                    throw new IllegalStateException(
++                            "Fallen-log family '" + family.family()
++                                    + "' is configured for spawn '"
++                                    + logSpawn.id()
++                                    + "' but no matching NBT templates were discovered."
++                    );
++                }
++
++                Set<String> discoveredVariants = new HashSet<>();
++
++                for (EcohavenGroundFeatureCatalog.LogTemplate variant : variants) {
++                    discoveredVariants.add(variant.variant());
++
++                    int variantWeight = family.variantWeights()
++                            .getOrDefault(variant.variant(), 1);
++                    int finalWeight = Math.multiplyExact(
++                            family.weight(),
++                            variantWeight
++                    );
++
++                    templates.add(
++                            TemplateFeature.TemplateEntry.of(variant.template()),
++                            finalWeight
++                    );
++                }
++
++                for (String configuredVariant : family.variantWeights().keySet()) {
++                    if (!discoveredVariants.contains(configuredVariant)) {
++                        throw new IllegalStateException(
++                                "Fallen-log variant '" + family.family()
++                                        + "_" + configuredVariant
++                                        + "' is configured for spawn '"
++                                        + logSpawn.id()
++                                        + "' but no matching NBT template exists."
++                        );
++                    }
++                }
++            }
++
++            context.register(
++                    logSpawn.featureKey(),
++                    new TemplateFeature(
++                            templates.build(),
++                            java.util.Optional.of(Holder.direct(processors))
++                    )
++            );
++        }
++
+         context.register(
+                 WoodlandSurfaceFeature.FEATURE_KEY,
+                 new WoodlandSurfaceFeature()
+diff --git a/src/main/java/io/github/ivaninnocent3_droid/ecohaven/EcohavenWorldPlacedFeatures.java b/src/main/java/io/github/ivaninnocent3_droid/ecohaven/EcohavenWorldPlacedFeatures.java
+--- a/src/main/java/io/github/ivaninnocent3_droid/ecohaven/EcohavenWorldPlacedFeatures.java
++++ b/src/main/java/io/github/ivaninnocent3_droid/ecohaven/EcohavenWorldPlacedFeatures.java
+@@ -44,6 +44,32 @@
+                         BlockPredicate.wouldSurvive(tree.groundCheck())
+                 )
+         );
++        }
++
++        // Fallen logs are sparse, ground-level template placements.
++        for (EcohavenGroundFeatureProfiles.LogSpawn logSpawn :
++                EcohavenGroundFeatureProfiles.allLogSpawns()) {
++
++            PlacementUtils.register(
++                    context,
++                    logSpawn.placedFeatureKey(),
++                    features.getOrThrow(logSpawn.featureKey()),
++                    CountPlacement.of(logSpawn.attemptsPerChunk()),
++                    InSquarePlacement.spread(),
++                    PlacementUtils.HEIGHTMAP_OCEAN_FLOOR,
++                    BiomeFilter.biome(),
++                    BlockPredicateFilter.forPredicate(
++                            BlockPredicate.matchesBlocks(
++                                    Direction.DOWN,
++                                    Blocks.GRASS_BLOCK,
++                                    Blocks.DIRT,
++                                    Blocks.COARSE_DIRT,
++                                    Blocks.PODZOL,
++                                    Blocks.MYCELIUM,
++                                    Blocks.MOSS_BLOCK
++                            )
++                    )
++            );
+         }
+ 
+         PlacementUtils.register(
+diff --git a/src/main/java/io/github/ivaninnocent3_droid/ecohaven/Ecohaven.java b/src/main/java/io/github/ivaninnocent3_droid/ecohaven/Ecohaven.java
+--- a/src/main/java/io/github/ivaninnocent3_droid/ecohaven/Ecohaven.java
++++ b/src/main/java/io/github/ivaninnocent3_droid/ecohaven/Ecohaven.java
+@@ -74,6 +74,17 @@
+                             );
+                         }
+ 
++                        // Add fallen logs after trees but before surface and plant decoration.
++                        for (EcohavenGroundFeatureProfiles.LogSpawn logSpawn :
++                                EcohavenGroundFeatureProfiles.allLogSpawns()) {
++                            if (logSpawn.biome().equals(profile.biome())) {
++                                generation.addFeature(
++                                        GenerationStep.Decoration.VEGETAL_DECORATION,
++                                        logSpawn.placedFeatureKey()
++                                );
++                            }
++                        }
++
+                         // Add woodland surface generation.
+                         generation.addFeature(
+                                 GenerationStep.Decoration.VEGETAL_DECORATION,

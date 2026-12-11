@@ -46,6 +46,32 @@ public class EcohavenWorldPlacedFeatures {
         );
         }
 
+        // Fallen logs are sparse, ground-level template placements.
+        for (EcohavenGroundFeatureProfiles.LogSpawn logSpawn :
+                EcohavenGroundFeatureProfiles.allLogSpawns()) {
+
+            PlacementUtils.register(
+                    context,
+                    logSpawn.placedFeatureKey(),
+                    features.getOrThrow(logSpawn.featureKey()),
+                    CountPlacement.of(logSpawn.attemptsPerChunk()),
+                    InSquarePlacement.spread(),
+                    PlacementUtils.HEIGHTMAP_OCEAN_FLOOR,
+                    BiomeFilter.biome(),
+                    BlockPredicateFilter.forPredicate(
+                            BlockPredicate.matchesBlocks(
+                                    Direction.DOWN,
+                                    Blocks.GRASS_BLOCK,
+                                    Blocks.DIRT,
+                                    Blocks.COARSE_DIRT,
+                                    Blocks.PODZOL,
+                                    Blocks.MYCELIUM,
+                                    Blocks.MOSS_BLOCK
+                            )
+                    )
+            );
+        }
+
         PlacementUtils.register(
                 context,
                 WoodlandSurfaceFeature.PLACED_FEATURE_KEY,

@@ -74,6 +74,17 @@ public class Ecohaven implements ModInitializer {
                             );
                         }
 
+                        // Add fallen logs after trees but before surface and plant decoration.
+                        for (EcohavenGroundFeatureProfiles.LogSpawn logSpawn :
+                                EcohavenGroundFeatureProfiles.allLogSpawns()) {
+                            if (logSpawn.biome().equals(profile.biome())) {
+                                generation.addFeature(
+                                        GenerationStep.Decoration.VEGETAL_DECORATION,
+                                        logSpawn.placedFeatureKey()
+                                );
+                            }
+                        }
+
                         // Add woodland surface generation.
                         generation.addFeature(
                                 GenerationStep.Decoration.VEGETAL_DECORATION,
