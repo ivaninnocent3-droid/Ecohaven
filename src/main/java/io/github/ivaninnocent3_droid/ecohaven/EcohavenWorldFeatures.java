@@ -1,3 +1,4 @@
+
 package io.github.ivaninnocent3_droid.ecohaven;
 
 import java.util.HashSet;
@@ -24,11 +25,14 @@ public class EcohavenWorldFeatures {
         Map<String, List<EcohavenTreeTemplateCatalog.TreeTemplate>> catalog =
                 EcohavenTreeTemplateCatalog.discover();
 
+        // Register tree features.
         for (EcohavenTreeProfiles.TreeSpawn tree :
                 EcohavenTreeProfiles.allTreeSpawns()) {
 
             WeightedList.Builder<TemplateFeature.TemplateEntry> templates =
                     new WeightedList.Builder<>();
+
+            int addedTemplates = 0;
 
             for (EcohavenTreeProfiles.FamilySpawn family :
                     tree.families()) {
@@ -55,8 +59,15 @@ public class EcohavenWorldFeatures {
                     int variantWeight = family.variantWeights()
                             .getOrDefault(variant.variant(), 1);
 
+                    int sizeWeight = tree.sizeWeights().weight(variant.size());
+
+                    // A size with weight zero is disabled for this biome.
+                    if (sizeWeight == 0) {
+                        continue;
+                    }
+
                     int finalWeight = Math.multiplyExact(
-                            family.weight(),
+                            Math.multiplyExact(family.weight(), sizeWeight),
                             variantWeight
                     );
 
@@ -66,8 +77,11 @@ public class EcohavenWorldFeatures {
                             ),
                             finalWeight
                     );
+
+                    addedTemplates++;
                 }
 
+                // Ensure explicitly configured variants actually exist.
                 for (String configuredVariant :
                         family.variantWeights().keySet()) {
 
@@ -83,6 +97,14 @@ public class EcohavenWorldFeatures {
                 }
             }
 
+            if (addedTemplates == 0) {
+                throw new IllegalStateException(
+                        "Tree spawn '" + tree.id()
+                                + "' has no templates with positive size weights. "
+                                + "Check its TreeSizeWeights configuration."
+                );
+            }
+
             context.register(
                     EcohavenTreeProfiles.featureKey(tree),
                     new TemplateFeature(
@@ -91,6 +113,7 @@ public class EcohavenWorldFeatures {
                     )
             );
         }
+
         // Fallen logs use the same vanilla NBT TemplateFeature mechanism as trees.
         // Their templates are discovered during datagen, not at runtime.
         Map<String, List<EcohavenGroundFeatureCatalog.LogTemplate>> logCatalog =
@@ -101,6 +124,8 @@ public class EcohavenWorldFeatures {
 
             WeightedList.Builder<TemplateFeature.TemplateEntry> templates =
                     new WeightedList.Builder<>();
+
+            int addedTemplates = 0;
 
             for (EcohavenGroundFeatureProfiles.FamilySpawn family :
                     logSpawn.families()) {
@@ -119,11 +144,14 @@ public class EcohavenWorldFeatures {
 
                 Set<String> discoveredVariants = new HashSet<>();
 
-                for (EcohavenGroundFeatureCatalog.LogTemplate variant : variants) {
+                for (EcohavenGroundFeatureCatalog.LogTemplate variant :
+                        variants) {
+
                     discoveredVariants.add(variant.variant());
 
                     int variantWeight = family.variantWeights()
                             .getOrDefault(variant.variant(), 1);
+
                     int finalWeight = Math.multiplyExact(
                             family.weight(),
                             variantWeight
@@ -133,9 +161,13 @@ public class EcohavenWorldFeatures {
                             TemplateFeature.TemplateEntry.of(variant.template()),
                             finalWeight
                     );
+
+                    addedTemplates++;
                 }
 
-                for (String configuredVariant : family.variantWeights().keySet()) {
+                for (String configuredVariant :
+                        family.variantWeights().keySet()) {
+
                     if (!discoveredVariants.contains(configuredVariant)) {
                         throw new IllegalStateException(
                                 "Fallen-log variant '" + family.family()
@@ -146,6 +178,13 @@ public class EcohavenWorldFeatures {
                         );
                     }
                 }
+            }
+
+            if (addedTemplates == 0) {
+                throw new IllegalStateException(
+                        "Fallen-log spawn '" + logSpawn.id()
+                                + "' has no valid templates."
+                );
             }
 
             context.register(

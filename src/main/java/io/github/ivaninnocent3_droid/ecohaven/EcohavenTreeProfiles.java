@@ -101,12 +101,13 @@ public final class EcohavenTreeProfiles {
      *         -> 0 attempts normally, 1 attempt 5% of the time
      */
     public record TreeSpawn(
-            String id,
-            List<FamilySpawn> families,
-            int baseCount,
-            float extraChance,
-            int extraCount,
-            net.minecraft.world.level.block.Block groundCheck
+        String id,
+        List<FamilySpawn> families,
+        int baseCount,
+        float extraChance,
+        int extraCount,
+        Block groundCheck,
+        TreeSizeWeights sizeWeights
     ) {
         public TreeSpawn {
             if (id.isBlank()) {
@@ -154,22 +155,44 @@ public final class EcohavenTreeProfiles {
                                 + "greater than 0: " + id
                 );
             }
+            if (sizeWeights == null) {
+                throw new IllegalArgumentException(
+                        "Tree size weights cannot be null: " + id
+                );
+            }
         }
 
         public static TreeSpawn constant(
                 String id,
                 List<FamilySpawn> families,
                 int count,
-                net.minecraft.world.level.block.Block groundCheck
+                Block groundCheck
         ) {
-            return new TreeSpawn(
-                    id,
-                    families,
-                    count,
-                    0.0F,
-                    0,
-                    groundCheck
-            );
+        return constant(
+                id,
+                families,
+                count,
+                groundCheck,
+                TreeSizeWeights.DEFAULT
+        );
+        }
+
+        public static TreeSpawn constant(
+                String id,
+                List<FamilySpawn> families,
+                int count,
+                Block groundCheck,
+                TreeSizeWeights sizeWeights
+        ) {
+        return new TreeSpawn(
+                id,
+                families,
+                count,
+                0.0F,
+                0,
+                groundCheck,
+                sizeWeights
+        );
         }
 
         public static TreeSpawn extra(
@@ -178,16 +201,37 @@ public final class EcohavenTreeProfiles {
                 int baseCount,
                 float extraChance,
                 int extraCount,
-                net.minecraft.world.level.block.Block groundCheck
+                Block groundCheck
         ) {
-            return new TreeSpawn(
-                    id,
-                    families,
-                    baseCount,
-                    extraChance,
-                    extraCount,
-                    groundCheck
-            );
+        return extra(
+                id,
+                families,
+                baseCount,
+                extraChance,
+                extraCount,
+                groundCheck,
+                TreeSizeWeights.DEFAULT
+        );
+        }
+
+        public static TreeSpawn extra(
+                String id,
+                List<FamilySpawn> families,
+                int baseCount,
+                float extraChance,
+                int extraCount,
+                Block groundCheck,
+                TreeSizeWeights sizeWeights
+        ) {
+        return new TreeSpawn(
+                id,
+                families,
+                baseCount,
+                extraChance,
+                extraCount,
+                groundCheck,
+                sizeWeights
+        );
         }
     }
 
@@ -230,6 +274,30 @@ private static BiomeProfile biomeProfile(
         Block groundCheck,
         List<FamilySpawn> families
 ) {
+    return biomeProfile(
+            id,
+            biome,
+            vanillaTreeFeature,
+            baseCount,
+            extraChance,
+            extraCount,
+            groundCheck,
+            families,
+            TreeSizeWeights.DEFAULT
+    );
+}
+
+private static BiomeProfile biomeProfile(
+        String id,
+        String biome,
+        String vanillaTreeFeature,
+        int baseCount,
+        float extraChance,
+        int extraCount,
+        Block groundCheck,
+        List<FamilySpawn> families,
+        TreeSizeWeights sizeWeights
+) {
     ResourceKey<Biome> biomeKey = ResourceKey.create(
             Registries.BIOME,
             Identifier.fromNamespaceAndPath("minecraft", biome)
@@ -242,7 +310,8 @@ private static BiomeProfile biomeProfile(
                 id + "_trees",
                 families,
                 baseCount,
-                groundCheck
+                groundCheck,
+                sizeWeights
         );
     } else {
         tree = TreeSpawn.extra(
@@ -251,7 +320,8 @@ private static BiomeProfile biomeProfile(
                 baseCount,
                 extraChance,
                 extraCount,
-                groundCheck
+                groundCheck,
+                sizeWeights
         );
     }
 
@@ -264,7 +334,7 @@ private static BiomeProfile biomeProfile(
 }
 
 /**
- * Oak-only convenience profile.
+ * Oak-only convenience profile using the default size distribution.
  */
 private static BiomeProfile oakProfile(
         String id,
@@ -274,30 +344,26 @@ private static BiomeProfile oakProfile(
         float extraChance,
         int extraCount
 ) {
-    return biomeProfile(
+    return oakProfile(
             id,
             biome,
             vanillaTreeFeature,
             baseCount,
             extraChance,
             extraCount,
-            Blocks.OAK_SAPLING,
-            List.of(FamilySpawn.family("oak"))
+            TreeSizeWeights.DEFAULT
     );
 }
 
-/**
- * Spruce-only convenience profile.
- *
- * Only use this once at least one spruce NBT template exists.
- */
-private static BiomeProfile spruceProfile(
+// Add profiles for each, for custom size weights
+private static BiomeProfile oakProfile(
         String id,
         String biome,
         String vanillaTreeFeature,
         int baseCount,
         float extraChance,
-        int extraCount
+        int extraCount,
+        TreeSizeWeights sizeWeights
 ) {
     return biomeProfile(
             id,
@@ -306,10 +372,59 @@ private static BiomeProfile spruceProfile(
             baseCount,
             extraChance,
             extraCount,
-            Blocks.SPRUCE_SAPLING,
-            List.of(FamilySpawn.family("spruce"))
+            Blocks.OAK_SAPLING,
+            List.of(FamilySpawn.family("oak")),
+            sizeWeights
     );
 }
+
+
+    /**
+     * Spruce-only convenience profile using default size weights.
+     */
+    private static BiomeProfile spruceProfile(
+            String id,
+            String biome,
+            String vanillaTreeFeature,
+            int baseCount,
+            float extraChance,
+            int extraCount
+    ) {
+        return spruceProfile(
+                id,
+                biome,
+                vanillaTreeFeature,
+                baseCount,
+                extraChance,
+                extraCount,
+                TreeSizeWeights.DEFAULT
+        );
+    }
+
+    /**
+     * Spruce-only convenience profile with custom size weights.
+     */
+    private static BiomeProfile spruceProfile(
+            String id,
+            String biome,
+            String vanillaTreeFeature,
+            int baseCount,
+            float extraChance,
+            int extraCount,
+            TreeSizeWeights sizeWeights
+    ) {
+        return biomeProfile(
+                id,
+                biome,
+                vanillaTreeFeature,
+                baseCount,
+                extraChance,
+                extraCount,
+                Blocks.SPRUCE_SAPLING,
+                List.of(FamilySpawn.family("spruce")),
+                sizeWeights
+        );
+    }
 
     private static final List<BiomeProfile> PROFILES = List.of(
 

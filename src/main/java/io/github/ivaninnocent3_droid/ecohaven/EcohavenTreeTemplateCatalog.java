@@ -32,15 +32,18 @@ public final class EcohavenTreeTemplateCatalog {
     private static final String TREE_RESOURCE_PATH =
             "src/main/resources/data/ecohaven/structure/trees";
 
-    private static final Pattern TEMPLATE_PATTERN =
-            Pattern.compile("^(.+)_([0-9]+)\\.nbt$");
+        private static final Pattern TEMPLATE_PATTERN =
+                Pattern.compile(
+                        "^(.+?)(?:_(small|large|giant|mega))?_([0-9]+)\\.nbt$"
+                );
 
     private EcohavenTreeTemplateCatalog() {}
 
     public record TreeTemplate(
-            String family,
-            String variant,
-            Identifier template
+        String family,
+        TreeSize size,
+        String variant,
+        Identifier template
     ) {}
 
     public static Map<String, List<TreeTemplate>> discover() {
@@ -119,12 +122,13 @@ public final class EcohavenTreeTemplateCatalog {
         }
 
         String family = matcher.group(1);
-        String variant = matcher.group(2);
+        TreeSize size = TreeSize.fromToken(matcher.group(2));
+        String variant = matcher.group(3);
 
         if (family.isBlank()) {
-            throw new IllegalStateException(
-                    "Invalid Ecohaven tree family in filename: " + filename
-            );
+        throw new IllegalStateException(
+                "Invalid Ecohaven tree family in filename: " + filename
+        );
         }
 
         Identifier template = Ecohaven.id(
@@ -136,7 +140,7 @@ public final class EcohavenTreeTemplateCatalog {
 
         families
                 .computeIfAbsent(family, ignored -> new ArrayList<>())
-                .add(new TreeTemplate(family, variant, template));
+                .add(new TreeTemplate(family, size, variant, template));
     }
 
     private static int variantNumber(String variant) {

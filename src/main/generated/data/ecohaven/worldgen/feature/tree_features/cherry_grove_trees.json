@@ -14,39 +14,81 @@
   "templates": [
     {
       "data": {
+        "id": "ecohaven:trees/oak_01"
+      },
+      "weight": 12
+    },
+    {
+      "data": {
+        "id": "ecohaven:trees/oak_large_01"
+      },
+      "weight": 2
+    },
+    {
+      "data": {
+        "id": "ecohaven:trees/oak_small_01"
+      },
+      "weight": 3
+    },
+    {
+      "data": {
+        "id": "ecohaven:trees/oak_02"
+      },
+      "weight": 12
+    },
+    {
+      "data": {
+        "id": "ecohaven:trees/oak_large_02"
+      },
+      "weight": 2
+    },
+    {
+      "data": {
+        "id": "ecohaven:trees/oak_small_02"
+      },
+      "weight": 3
+    },
+    {
+      "data": {
+        "id": "ecohaven:trees/oak_03"
+      },
+      "weight": 12
+    },
+    {
+      "data": {
+        "id": "ecohaven:trees/oak_large_03"
+      },
+      "weight": 2
+    },
+    {
+      "data": {
+        "id": "ecohaven:trees/oak_small_03"
+      },
+      "weight": 3
+    },
+    {
+      "data": {
+        "id": "ecohaven:trees/oak_04"
+      },
+      "weight": 12
+    },
+    {
+      "data": {
+        "id": "ecohaven:trees/oak_large_04"
+      },
+      "weight": 2
+    },
+    {
+      "data": {
+        "id": "ecohaven:trees/oak_small_04"
+      },
+      "weight": 3
+    },
+    {
+      "data": {
         "id": "ecohaven:trees/oak_05"
       },
-      "weight": 1
-    },
-    {
-      "data": {
-        "id": "ecohaven:trees/oak_06"
-      },
-      "weight": 1
-    },
-    {
-      "data": {
-        "id": "ecohaven:trees/oak_07"
-      },
-      "weight": 1
-    },
-    {
-      "data": {
-        "id": "ecohaven:trees/oak_08"
-      },
-      "weight": 1
-    },
-    {
-      "data": {
-        "id": "ecohaven:trees/oak_09"
-      },
-      "weight": 1
-    },
-    {
-      "data": {
-        "id": "ecohaven:trees/oak_10"
-      },
-      "weight": 1
+      "weight": 12
     }
   ]
 }
