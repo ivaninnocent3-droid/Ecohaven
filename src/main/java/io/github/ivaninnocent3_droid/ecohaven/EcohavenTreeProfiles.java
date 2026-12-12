@@ -8,6 +8,7 @@ import net.minecraft.resources.Identifier;
 import net.minecraft.resources.ResourceKey;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.biome.Biome;
+import net.minecraft.world.level.block.Block;
 
 public final class EcohavenTreeProfiles {
 
@@ -208,46 +209,107 @@ public final class EcohavenTreeProfiles {
      * Creates a profile for a biome whose vanilla tree feature is replaced
      * by one Ecohaven tree family using vanilla-style placement density.
      */
-    private static BiomeProfile oakProfile(
-            String id,
-            String biome,
-            String vanillaTreeFeature,
-            int baseCount,
-            float extraChance,
-            int extraCount
-    ) {
-        ResourceKey<Biome> biomeKey = ResourceKey.create(
-                Registries.BIOME,
-                Identifier.fromNamespaceAndPath("minecraft", biome)
+    /**
+ * General-purpose biome tree profile.
+ *
+ * A biome can contain multiple weighted tree families.
+ */
+/**
+ * Generic biome profile builder.
+ *
+ * Add new tree families to a biome by passing them in the families list.
+ * Family weights control how often each family is selected.
+ */
+private static BiomeProfile biomeProfile(
+        String id,
+        String biome,
+        String vanillaTreeFeature,
+        int baseCount,
+        float extraChance,
+        int extraCount,
+        Block groundCheck,
+        List<FamilySpawn> families
+) {
+    ResourceKey<Biome> biomeKey = ResourceKey.create(
+            Registries.BIOME,
+            Identifier.fromNamespaceAndPath("minecraft", biome)
+    );
+
+    TreeSpawn tree;
+
+    if (extraChance == 0.0F) {
+        tree = TreeSpawn.constant(
+                id + "_trees",
+                families,
+                baseCount,
+                groundCheck
         );
-
-        TreeSpawn tree;
-
-        if (extraChance == 0.0F) {
-            tree = TreeSpawn.constant(
-                    id + "_trees",
-                    List.of(FamilySpawn.family("oak")),
-                    baseCount,
-                    Blocks.OAK_SAPLING
-            );
-        } else {
-            tree = TreeSpawn.extra(
-                    id + "_trees",
-                    List.of(FamilySpawn.family("oak")),
-                    baseCount,
-                    extraChance,
-                    extraCount,
-                    Blocks.OAK_SAPLING
-            );
-        }
-
-        return new BiomeProfile(
-                id,
-                biomeKey,
-                List.of(vanillaTreeFeature),
-                List.of(tree)
+    } else {
+        tree = TreeSpawn.extra(
+                id + "_trees",
+                families,
+                baseCount,
+                extraChance,
+                extraCount,
+                groundCheck
         );
     }
+
+    return new BiomeProfile(
+            id,
+            biomeKey,
+            List.of(vanillaTreeFeature),
+            List.of(tree)
+    );
+}
+
+/**
+ * Oak-only convenience profile.
+ */
+private static BiomeProfile oakProfile(
+        String id,
+        String biome,
+        String vanillaTreeFeature,
+        int baseCount,
+        float extraChance,
+        int extraCount
+) {
+    return biomeProfile(
+            id,
+            biome,
+            vanillaTreeFeature,
+            baseCount,
+            extraChance,
+            extraCount,
+            Blocks.OAK_SAPLING,
+            List.of(FamilySpawn.family("oak"))
+    );
+}
+
+/**
+ * Spruce-only convenience profile.
+ *
+ * Only use this once at least one spruce NBT template exists.
+ */
+private static BiomeProfile spruceProfile(
+        String id,
+        String biome,
+        String vanillaTreeFeature,
+        int baseCount,
+        float extraChance,
+        int extraCount
+) {
+    return biomeProfile(
+            id,
+            biome,
+            vanillaTreeFeature,
+            baseCount,
+            extraChance,
+            extraCount,
+            Blocks.SPRUCE_SAPLING,
+            List.of(FamilySpawn.family("spruce"))
+    );
+}
 
     private static final List<BiomeProfile> PROFILES = List.of(
 
@@ -255,12 +317,17 @@ public final class EcohavenTreeProfiles {
             // Temperate forests
             // ------------------------------------------------------------
 
-            oakProfile(
-                    "forest",
-                    "forest",
-                    "trees_birch_and_oak_leaf_litter",
-                    16, 0.10F, 1
-            ),
+        biomeProfile(
+                "forest",
+                "forest",
+                "trees_birch_and_oak_leaf_litter",
+                16, 0.10F, 1,
+                Blocks.OAK_SAPLING,
+                List.of(
+                        FamilySpawn.family("oak", 3),
+                        FamilySpawn.family("birch", 1)
+                )
+        ),
 
             oakProfile(
                     "birch_forest",
@@ -355,33 +422,35 @@ public final class EcohavenTreeProfiles {
             // Taiga
             // ------------------------------------------------------------
 
-            oakProfile(
-                    "taiga",
-                    "taiga",
-                    "trees_taiga",
-                    10, 0.10F, 1
-            ),
+            // ------------------------------------------------------------
 
-            oakProfile(
-                    "snowy_taiga",
-                    "snowy_taiga",
-                    "trees_taiga",
-                    10, 0.10F, 1
-            ),
+        spruceProfile(
+                "taiga",
+                "taiga",
+                "trees_taiga",
+                10, 0.10F, 1
+        ),
 
-            oakProfile(
-                    "old_growth_pine_taiga",
-                    "old_growth_pine_taiga",
-                    "trees_old_growth_pine_taiga",
-                    10, 0.10F, 1
-            ),
+        spruceProfile(
+                "snowy_taiga",
+                "snowy_taiga",
+                "trees_taiga",
+                10, 0.10F, 1
+        ),
 
-            oakProfile(
-                    "old_growth_spruce_taiga",
-                    "old_growth_spruce_taiga",
-                    "trees_old_growth_spruce_taiga",
-                    10, 0.10F, 1
-            ),
+        spruceProfile(
+                "old_growth_pine_taiga",
+                "old_growth_pine_taiga",
+                "trees_old_growth_pine_taiga",
+                10, 0.10F, 1
+        ),
+
+        spruceProfile(
+                "old_growth_spruce_taiga",
+                "old_growth_spruce_taiga",
+                "trees_old_growth_spruce_taiga",
+                10, 0.10F, 1
+        ),
 
             // ------------------------------------------------------------
             // Plains
