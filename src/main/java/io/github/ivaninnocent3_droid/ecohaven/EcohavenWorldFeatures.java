@@ -205,5 +205,10 @@ public class EcohavenWorldFeatures {
                 VegetationFeature.FEATURE_KEY,
                 new VegetationFeature()
         );
+
+        context.register(
+                GroundFeature.FEATURE_KEY,
+                new GroundFeature()
+        );
     }
 }

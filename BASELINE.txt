@@ -1,0 +1,15 @@
+ivaninnocent3-droid/Ecohaven
+main
+A1A16DF2B7E5F764671A780330FA031CD5E63BC9
+2026-12-12T12:36:14Z
+Message: trees
+Parent: 9f788ac2c800db1069b1bdd7d8d8e04309d00755
+
+The patch changes only:
+- src/main/java/io/github/ivaninnocent3_droid/ecohaven/Ecohaven.java
+- src/main/java/io/github/ivaninnocent3_droid/ecohaven/EcohavenWorldFeatures.java
+- src/main/java/io/github/ivaninnocent3_droid/ecohaven/EcohavenWorldPlacedFeatures.java
+
+And adds only:
+- src/main/java/io/github/ivaninnocent3_droid/ecohaven/GroundFeature.java
+- src/main/java/io/github/ivaninnocent3_droid/ecohaven/GroundFeatureProfiles.java

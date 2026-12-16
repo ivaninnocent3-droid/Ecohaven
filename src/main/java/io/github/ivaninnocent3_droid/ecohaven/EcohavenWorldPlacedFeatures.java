@@ -114,6 +114,17 @@ public class EcohavenWorldPlacedFeatures {
                 BiomeFilter.biome()
         );
 
+        // Biome-aware ground details (moss, fungi, stones and wet-soil patches).
+        PlacementUtils.register(
+                context,
+                GroundFeature.PLACED_FEATURE_KEY,
+                features.getOrThrow(GroundFeature.FEATURE_KEY),
+                CountPlacement.of(1),
+                InSquarePlacement.spread(),
+                PlacementUtils.HEIGHTMAP_OCEAN_FLOOR,
+                BiomeFilter.biome()
+        );
+
         // Reduced vanilla leaf litter.
         PlacementUtils.register(
                 context,

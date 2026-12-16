@@ -34,6 +34,7 @@ public class Ecohaven implements ModInitializer {
 
         WoodlandSurfaceFeature.register();
         VegetationFeature.register();
+        GroundFeature.register();
         VegetationGrowth.register();
 
         for (EcohavenTreeProfiles.BiomeProfile profile :
@@ -102,6 +103,20 @@ public class Ecohaven implements ModInitializer {
                             );
                         }
                     }
+            );
+        }
+
+        // Ground details are configured independently from tree profiles.
+        for (GroundFeatureProfiles.Profile groundProfile : GroundFeatureProfiles.profiles()) {
+            BiomeModifications.create(
+                    id("ground_details/" + groundProfile.id())
+            ).add(
+                    ModificationPhase.ADDITIONS,
+                    BiomeSelectors.includeByKey(groundProfile.biome()),
+                    context -> context.getGenerationSettings().addFeature(
+                            GenerationStep.Decoration.VEGETAL_DECORATION,
+                            GroundFeature.PLACED_FEATURE_KEY
+                    )
             );
         }
     }

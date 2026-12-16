@@ -1,0 +1,473 @@
+diff --git a/src/main/java/io/github/ivaninnocent3_droid/ecohaven/Ecohaven.java b/src/main/java/io/github/ivaninnocent3_droid/ecohaven/Ecohaven.java
+index e3bc825..22c0e57 100644
+--- a/src/main/java/io/github/ivaninnocent3_droid/ecohaven/Ecohaven.java
++++ b/src/main/java/io/github/ivaninnocent3_droid/ecohaven/Ecohaven.java
+@@ -34,6 +34,7 @@ public class Ecohaven implements ModInitializer {
+ 
+         WoodlandSurfaceFeature.register();
+         VegetationFeature.register();
++        GroundFeature.register();
+         VegetationGrowth.register();
+ 
+         for (EcohavenTreeProfiles.BiomeProfile profile :
+@@ -104,6 +105,20 @@ public class Ecohaven implements ModInitializer {
+                     }
+             );
+         }
++
++        // Ground details are configured independently from tree profiles.
++        for (GroundFeatureProfiles.Profile groundProfile : GroundFeatureProfiles.profiles()) {
++            BiomeModifications.create(
++                    id("ground_details/" + groundProfile.id())
++            ).add(
++                    ModificationPhase.ADDITIONS,
++                    BiomeSelectors.includeByKey(groundProfile.biome()),
++                    context -> context.getGenerationSettings().addFeature(
++                            GenerationStep.Decoration.VEGETAL_DECORATION,
++                            GroundFeature.PLACED_FEATURE_KEY
++                    )
++            );
++        }
+     }
+ 
+     public static Identifier id(String path) {
+diff --git a/src/main/java/io/github/ivaninnocent3_droid/ecohaven/EcohavenWorldFeatures.java b/src/main/java/io/github/ivaninnocent3_droid/ecohaven/EcohavenWorldFeatures.java
+index b7fe602..eb1cef6 100644
+--- a/src/main/java/io/github/ivaninnocent3_droid/ecohaven/EcohavenWorldFeatures.java
++++ b/src/main/java/io/github/ivaninnocent3_droid/ecohaven/EcohavenWorldFeatures.java
+@@ -205,5 +205,10 @@ public class EcohavenWorldFeatures {
+                 VegetationFeature.FEATURE_KEY,
+                 new VegetationFeature()
+         );
++
++        context.register(
++                GroundFeature.FEATURE_KEY,
++                new GroundFeature()
++        );
+     }
+ }
+diff --git a/src/main/java/io/github/ivaninnocent3_droid/ecohaven/EcohavenWorldPlacedFeatures.java b/src/main/java/io/github/ivaninnocent3_droid/ecohaven/EcohavenWorldPlacedFeatures.java
+index 6bc1147..2baad4c 100644
+--- a/src/main/java/io/github/ivaninnocent3_droid/ecohaven/EcohavenWorldPlacedFeatures.java
++++ b/src/main/java/io/github/ivaninnocent3_droid/ecohaven/EcohavenWorldPlacedFeatures.java
+@@ -114,6 +114,17 @@ public class EcohavenWorldPlacedFeatures {
+                 BiomeFilter.biome()
+         );
+ 
++        // Biome-aware ground details (moss, fungi, stones and wet-soil patches).
++        PlacementUtils.register(
++                context,
++                GroundFeature.PLACED_FEATURE_KEY,
++                features.getOrThrow(GroundFeature.FEATURE_KEY),
++                CountPlacement.of(1),
++                InSquarePlacement.spread(),
++                PlacementUtils.HEIGHTMAP_OCEAN_FLOOR,
++                BiomeFilter.biome()
++        );
++
+         // Reduced vanilla leaf litter.
+         PlacementUtils.register(
+                 context,
+diff --git a/src/main/java/io/github/ivaninnocent3_droid/ecohaven/GroundFeature.java b/src/main/java/io/github/ivaninnocent3_droid/ecohaven/GroundFeature.java
+new file mode 100644
+index 0000000..13d09d7
+--- /dev/null
++++ b/src/main/java/io/github/ivaninnocent3_droid/ecohaven/GroundFeature.java
+@@ -0,0 +1,286 @@
++package io.github.ivaninnocent3_droid.ecohaven;
++
++import com.mojang.serialization.MapCodec;
++
++import net.minecraft.core.BlockPos;
++import net.minecraft.core.Registry;
++import net.minecraft.core.registries.BuiltInRegistries;
++import net.minecraft.core.registries.Registries;
++import net.minecraft.resources.ResourceKey;
++import net.minecraft.tags.BlockTags;
++import net.minecraft.tags.FluidTags;
++import net.minecraft.util.RandomSource;
++import net.minecraft.world.level.WorldGenLevel;
++import net.minecraft.world.level.block.Block;
++import net.minecraft.world.level.block.Blocks;
++import net.minecraft.world.level.block.SlabBlock;
++import net.minecraft.world.level.block.state.BlockState;
++import net.minecraft.world.level.block.state.properties.SlabType;
++import net.minecraft.world.level.chunk.ChunkGenerator;
++import net.minecraft.world.level.levelgen.Heightmap;
++import net.minecraft.world.level.levelgen.feature.Feature;
++import net.minecraft.world.level.levelgen.placement.PlacedFeature;
++
++/**
++ * Generates small biome-aware details on suitable ground surfaces.
++ *
++ * The feature deliberately uses a bounded number of attempts per chunk and
++ * only performs shade/moisture scans after a detail type has been selected.
++ * It does not reshape terrain or scan neighbouring chunks.
++ */
++public final class GroundFeature implements Feature {
++
++    public static final MapCodec<GroundFeature> CODEC =
++            MapCodec.unit(new GroundFeature());
++
++    public static final ResourceKey<Feature> FEATURE_KEY =
++            ResourceKey.create(Registries.FEATURE, Ecohaven.id("ground_details"));
++
++    public static final ResourceKey<PlacedFeature> PLACED_FEATURE_KEY =
++            ResourceKey.create(Registries.PLACED_FEATURE, Ecohaven.id("ground_details"));
++
++    private static final int SHADE_SCAN_HEIGHT = 8;
++    private static final int MOISTURE_SCAN_RADIUS = 2;
++
++    private enum Detail {
++        MOSS, MUSHROOM, STONE, SOIL, MUD, CLAY, ORCHID
++    }
++
++    public GroundFeature() {}
++
++    public static void register() {
++        Registry.register(
++                BuiltInRegistries.FEATURE_TYPE,
++                Ecohaven.id("ground_details"),
++                CODEC
++        );
++    }
++
++    @Override
++    public MapCodec<GroundFeature> codec() {
++        return CODEC;
++    }
++
++    @Override
++    public boolean place(
++            WorldGenLevel level,
++            ChunkGenerator chunkGenerator,
++            RandomSource random,
++            BlockPos origin
++    ) {
++        var biomeKey = level.getBiome(origin).unwrapKey();
++        if (biomeKey.isEmpty()) {
++            return false;
++        }
++
++        GroundFeatureProfiles.Profile profile =
++                GroundFeatureProfiles.profileFor(biomeKey.get());
++        if (profile == null || profile.totalWeight() == 0) {
++            return false;
++        }
++
++        int startX = origin.getX() & ~15;
++        int startZ = origin.getZ() & ~15;
++        boolean changed = false;
++
++        for (int attempt = 0; attempt < profile.attemptsPerChunk(); attempt++) {
++            int x = startX + random.nextInt(16);
++            int z = startZ + random.nextInt(16);
++            int surfaceY = level.getHeight(Heightmap.Types.OCEAN_FLOOR_WG, x, z) - 1;
++            BlockPos groundPos = new BlockPos(x, surfaceY, z);
++            BlockState ground = level.getBlockState(groundPos);
++
++            if (!isSuitableGround(ground) || !level.getBlockState(groundPos.above()).isAir()) {
++                continue;
++            }
++
++            Detail detail = chooseDetail(profile, random);
++            if (detail == null) {
++                continue;
++            }
++
++            changed |= switch (detail) {
++                case MOSS -> placeMoss(level, groundPos, ground, random);
++                case MUSHROOM -> placeMushroom(level, groundPos, random);
++                case STONE -> placeStone(level, groundPos, random);
++                case SOIL -> placeSoilPatch(level, groundPos, ground, random);
++                case MUD -> placeWetSoil(level, groundPos, ground, Blocks.MUD, random);
++                case CLAY -> placeWetSoil(level, groundPos, ground, Blocks.CLAY, random);
++                case ORCHID -> placeOrchid(level, groundPos);
++            };
++        }
++
++        return changed;
++    }
++
++    private static Detail chooseDetail(
++            GroundFeatureProfiles.Profile profile,
++            RandomSource random
++    ) {
++        int roll = random.nextInt(profile.totalWeight());
++        roll -= profile.mossWeight();
++        if (roll < 0) return Detail.MOSS;
++        roll -= profile.mushroomWeight();
++        if (roll < 0) return Detail.MUSHROOM;
++        roll -= profile.stoneWeight();
++        if (roll < 0) return Detail.STONE;
++        roll -= profile.soilWeight();
++        if (roll < 0) return Detail.SOIL;
++        roll -= profile.mudWeight();
++        if (roll < 0) return Detail.MUD;
++        roll -= profile.clayWeight();
++        if (roll < 0) return Detail.CLAY;
++        return Detail.ORCHID;
++    }
++
++    private static boolean isSuitableGround(BlockState state) {
++        return state.is(Blocks.GRASS_BLOCK)
++                || state.is(Blocks.DIRT)
++                || state.is(Blocks.COARSE_DIRT)
++                || state.is(Blocks.PODZOL)
++                || state.is(Blocks.ROOTED_DIRT)
++                || state.is(Blocks.MOSS_BLOCK)
++                || state.is(Blocks.MUD)
++                || state.is(Blocks.MYCELIUM);
++    }
++
++    private static boolean placeMoss(
++            WorldGenLevel level, BlockPos groundPos, BlockState ground, RandomSource random
++    ) {
++        float shade = calculateShade(level, groundPos);
++        float moisture = calculateMoisture(level, groundPos);
++        if (shade < 0.20F && moisture < 0.20F) {
++            return false;
++        }
++
++        if (random.nextInt(5) == 0
++                && (ground.is(Blocks.GRASS_BLOCK) || ground.is(Blocks.DIRT))
++                && (shade >= 0.35F || moisture >= 0.45F)) {
++            return level.setBlock(groundPos, Blocks.MOSS_BLOCK.defaultBlockState(), 2);
++        }
++
++        return placeAbove(level, groundPos, Blocks.MOSS_CARPET.defaultBlockState());
++    }
++
++    private static boolean placeMushroom(
++            WorldGenLevel level, BlockPos groundPos, RandomSource random
++    ) {
++        if (calculateShade(level, groundPos) < 0.35F
++                && calculateMoisture(level, groundPos) < 0.30F) {
++            return false;
++        }
++        Block mushroom = random.nextBoolean() ? Blocks.BROWN_MUSHROOM : Blocks.RED_MUSHROOM;
++        return placeAbove(level, groundPos, mushroom.defaultBlockState());
++    }
++
++    private static boolean placeStone(
++            WorldGenLevel level, BlockPos groundPos, RandomSource random
++    ) {
++        Block slab = switch (random.nextInt(3)) {
++            case 0 -> Blocks.STONE_SLAB;
++            case 1 -> Blocks.ANDESITE_SLAB;
++            default -> Blocks.COBBLESTONE_SLAB;
++        };
++        BlockState state = slab.defaultBlockState().setValue(SlabBlock.TYPE, SlabType.BOTTOM);
++        return placeAbove(level, groundPos, state);
++    }
++
++    private static boolean placeSoilPatch(
++            WorldGenLevel level, BlockPos groundPos, BlockState ground, RandomSource random
++    ) {
++        if (!ground.is(Blocks.GRASS_BLOCK) && !ground.is(Blocks.DIRT)) {
++            return false;
++        }
++        Block replacement = switch (random.nextInt(3)) {
++            case 0 -> Blocks.COARSE_DIRT;
++            case 1 -> Blocks.PODZOL;
++            default -> Blocks.ROOTED_DIRT;
++        };
++        return level.setBlock(groundPos, replacement.defaultBlockState(), 2);
++    }
++
++    private static boolean placeWetSoil(
++            WorldGenLevel level, BlockPos groundPos, BlockState ground,
++            Block replacement, RandomSource random
++    ) {
++        if ((!ground.is(Blocks.GRASS_BLOCK) && !ground.is(Blocks.DIRT))
++                || !hasNearbyWater(level, groundPos)) {
++            return false;
++        }
++        // Clay is less common than mud, even in wet biomes.
++        if (replacement == Blocks.CLAY && random.nextInt(3) != 0) {
++            return false;
++        }
++        return level.setBlock(groundPos, replacement.defaultBlockState(), 2);
++    }
++
++    private static boolean placeOrchid(WorldGenLevel level, BlockPos groundPos) {
++        return placeAbove(level, groundPos, Blocks.BLUE_ORCHID.defaultBlockState());
++    }
++
++    private static boolean placeAbove(
++            WorldGenLevel level, BlockPos groundPos, BlockState state
++    ) {
++        BlockPos plantPos = groundPos.above();
++        if (!level.getBlockState(plantPos).isAir() || !state.canSurvive(level, plantPos)) {
++            return false;
++        }
++        return level.setBlock(plantPos, state, 2);
++    }
++
++    private static float calculateShade(WorldGenLevel level, BlockPos groundPos) {
++        BlockPos.MutableBlockPos checkPos = groundPos.mutable();
++        int shadePoints = 0;
++        for (int y = 1; y <= SHADE_SCAN_HEIGHT; y++) {
++            checkPos.set(groundPos.getX(), groundPos.getY() + y, groundPos.getZ());
++            BlockState state = level.getBlockState(checkPos);
++            if (state.is(BlockTags.LEAVES) || state.getLightDampening() >= 15) {
++                shadePoints += 2;
++            } else if (state.is(BlockTags.LOGS)) {
++                shadePoints++;
++            }
++        }
++        return Math.min(1.0F, shadePoints / 8.0F);
++    }
++
++    private static float calculateMoisture(WorldGenLevel level, BlockPos groundPos) {
++        if (level.getFluidState(groundPos).is(FluidTags.WATER)) {
++            return 1.0F;
++        }
++        int waterSamples = 0;
++        int samples = 0;
++        BlockPos.MutableBlockPos checkPos = groundPos.mutable();
++        for (int dx = -MOISTURE_SCAN_RADIUS; dx <= MOISTURE_SCAN_RADIUS; dx++) {
++            for (int dz = -MOISTURE_SCAN_RADIUS; dz <= MOISTURE_SCAN_RADIUS; dz++) {
++                if (dx * dx + dz * dz > MOISTURE_SCAN_RADIUS * MOISTURE_SCAN_RADIUS) {
++                    continue;
++                }
++                checkPos.set(groundPos.getX() + dx, groundPos.getY(), groundPos.getZ() + dz);
++                samples++;
++                if (level.getFluidState(checkPos).is(FluidTags.WATER)) {
++                    waterSamples++;
++                } else {
++                    checkPos.move(0, 1, 0);
++                    if (level.getFluidState(checkPos).is(FluidTags.WATER)) {
++                        waterSamples++;
++                    }
++                }
++            }
++        }
++        return samples == 0 ? 0.0F : waterSamples / (float) samples;
++    }
++
++    private static boolean hasNearbyWater(WorldGenLevel level, BlockPos groundPos) {
++        BlockPos.MutableBlockPos checkPos = groundPos.mutable();
++        for (int dx = -2; dx <= 2; dx++) {
++            for (int dz = -2; dz <= 2; dz++) {
++                if (Math.abs(dx) + Math.abs(dz) > 3) continue;
++                checkPos.set(groundPos.getX() + dx, groundPos.getY(), groundPos.getZ() + dz);
++                if (level.getFluidState(checkPos).is(FluidTags.WATER)) return true;
++                checkPos.move(0, 1, 0);
++                if (level.getFluidState(checkPos).is(FluidTags.WATER)) return true;
++            }
++        }
++        return false;
++    }
++}
+diff --git a/src/main/java/io/github/ivaninnocent3_droid/ecohaven/GroundFeatureProfiles.java b/src/main/java/io/github/ivaninnocent3_droid/ecohaven/GroundFeatureProfiles.java
+new file mode 100644
+index 0000000..ad6868f
+--- /dev/null
++++ b/src/main/java/io/github/ivaninnocent3_droid/ecohaven/GroundFeatureProfiles.java
+@@ -0,0 +1,105 @@
++package io.github.ivaninnocent3_droid.ecohaven;
++
++import java.util.List;
++import java.util.Map;
++import java.util.function.Function;
++import java.util.stream.Collectors;
++
++import net.minecraft.core.registries.Registries;
++import net.minecraft.resources.Identifier;
++import net.minecraft.resources.ResourceKey;
++import net.minecraft.world.level.biome.Biome;
++
++/**
++ * Biome preferences for small, non-vegetation ground details.
++ *
++ * These weights select the type of detail to attempt. GroundFeature then
++ * applies local shade and moisture checks before placing it. Large terrain
++ * changes and template-based objects are intentionally handled separately.
++ */
++public final class GroundFeatureProfiles {
++
++    private GroundFeatureProfiles() {}
++
++    public record Profile(
++            String id,
++            ResourceKey<Biome> biome,
++            int attemptsPerChunk,
++            int mossWeight,
++            int mushroomWeight,
++            int stoneWeight,
++            int soilWeight,
++            int mudWeight,
++            int clayWeight,
++            int orchidWeight
++    ) {
++        public Profile {
++            if (id == null || id.isBlank()) {
++                throw new IllegalArgumentException("Ground profile id cannot be blank");
++            }
++            if (biome == null) {
++                throw new IllegalArgumentException("Ground profile biome cannot be null: " + id);
++            }
++            if (attemptsPerChunk < 1) {
++                throw new IllegalArgumentException("Ground profile attempts must be positive: " + id);
++            }
++            if (mossWeight < 0 || mushroomWeight < 0 || stoneWeight < 0
++                    || soilWeight < 0 || mudWeight < 0 || clayWeight < 0
++                    || orchidWeight < 0) {
++                throw new IllegalArgumentException("Ground feature weights cannot be negative: " + id);
++            }
++        }
++
++        public int totalWeight() {
++            return mossWeight + mushroomWeight + stoneWeight + soilWeight
++                    + mudWeight + clayWeight + orchidWeight;
++        }
++    }
++
++    private static ResourceKey<Biome> biome(String path) {
++        return ResourceKey.create(
++                Registries.BIOME,
++                Identifier.fromNamespaceAndPath("minecraft", path)
++        );
++    }
++
++    private static Profile profile(
++            String id, String biome, int attempts,
++            int moss, int mushrooms, int stones, int soil,
++            int mud, int clay, int orchids
++    ) {
++        return new Profile(id, biome(biome), attempts,
++                moss, mushrooms, stones, soil, mud, clay, orchids);
++    }
++
++    private static final List<Profile> PROFILES = List.of(
++            // Temperate woodland: leaf mould, moss, fungi and occasional stones.
++            profile("forest", "forest", 22, 8, 5, 3, 5, 1, 1, 0),
++            profile("birch_forest", "birch_forest", 20, 7, 4, 3, 4, 1, 1, 0),
++            profile("flower_forest", "flower_forest", 18, 5, 3, 2, 3, 1, 1, 0),
++            profile("dappled_forest", "dappled_forest", 24, 10, 7, 3, 5, 2, 1, 0),
++            profile("windswept_forest", "windswept_forest", 16, 3, 1, 6, 4, 0, 0, 0),
++            profile("dark_forest", "dark_forest", 26, 12, 8, 2, 5, 2, 1, 0),
++            profile("old_growth_birch_forest", "old_growth_birch_forest", 22, 8, 5, 3, 4, 1, 1, 0),
++
++            // Humid ground: more moss, muddy patches and clay near water.
++            profile("jungle", "jungle", 30, 10, 5, 3, 3, 9, 6, 3),
++            profile("sparse_jungle", "sparse_jungle", 20, 6, 3, 4, 5, 5, 3, 2),
++            profile("swamp", "swamp", 26, 8, 5, 2, 3, 10, 8, 0),
++            profile("mangrove_swamp", "mangrove_swamp", 24, 7, 4, 2, 3, 12, 8, 0)
++    );
++
++    private static final Map<ResourceKey<Biome>, Profile> BY_BIOME =
++            PROFILES.stream().collect(Collectors.toUnmodifiableMap(
++                    Profile::biome,
++                    Function.identity()
++            ));
++
++    public static List<Profile> profiles() {
++        return PROFILES;
++    }
++
++    public static Profile profileFor(ResourceKey<Biome> biome) {
++        return BY_BIOME.get(biome);
++    }
++}
