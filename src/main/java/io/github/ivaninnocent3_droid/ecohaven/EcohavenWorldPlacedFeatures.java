@@ -1,4 +1,3 @@
-
 package io.github.ivaninnocent3_droid.ecohaven;
 
 import io.github.ivaninnocent3_droid.ecohaven.ecology.vegetation.VegetationFeature;
@@ -18,7 +17,6 @@ import net.minecraft.world.level.levelgen.placement.CountPlacement;
 import net.minecraft.world.level.levelgen.placement.InSquarePlacement;
 import net.minecraft.world.level.levelgen.placement.OffsetPlacement;
 import net.minecraft.world.level.levelgen.placement.PlacedFeature;
-import net.minecraft.world.level.levelgen.placement.PlacementModifier;
 
 public class EcohavenWorldPlacedFeatures {
 
@@ -33,10 +31,7 @@ public class EcohavenWorldPlacedFeatures {
             VANILLA_LEAF_LITTER_FEATURE_KEY =
             ResourceKey.create(
                     Registries.FEATURE,
-                    Identifier.fromNamespaceAndPath(
-                            "minecraft",
-                            "leaf_litter"
-                    )
+                    Identifier.fromNamespaceAndPath("minecraft", "leaf_litter")
             );
 
     public static void configure(BootstrapContext<PlacedFeature> context) {
@@ -45,13 +40,10 @@ public class EcohavenWorldPlacedFeatures {
         // Tree placement.
         for (EcohavenTreeProfiles.TreeSpawn tree :
                 EcohavenTreeProfiles.allTreeSpawns()) {
-
             PlacementUtils.register(
                     context,
                     EcohavenTreeProfiles.placedFeatureKey(tree),
-                    features.getOrThrow(
-                            EcohavenTreeProfiles.featureKey(tree)
-                    ),
+                    features.getOrThrow(EcohavenTreeProfiles.featureKey(tree)),
                     treeCountPlacement(tree),
                     InSquarePlacement.spread(),
                     PlacementUtils.HEIGHTMAP_OCEAN_FLOOR,
@@ -65,15 +57,17 @@ public class EcohavenWorldPlacedFeatures {
             );
         }
 
-        // Fallen logs are sparse, ground-level template placements.
-        for (EcohavenGroundFeatureProfiles.LogSpawn logSpawn :
-                EcohavenGroundFeatureProfiles.allLogSpawns()) {
-
+        // One shared placement per object category. The feature itself
+        // selects an eligible material from the current biome's tree profile.
+        for (EcohavenGroundFeatureProfiles.Category category :
+                EcohavenGroundFeatureProfiles.categories()) {
             PlacementUtils.register(
                     context,
-                    logSpawn.placedFeatureKey(),
-                    features.getOrThrow(logSpawn.featureKey()),
-                    CountPlacement.of(logSpawn.attemptsPerChunk()),
+                    EcohavenGroundFeatureProfiles.placedFeatureKey(category.id()),
+                    features.getOrThrow(
+                            EcohavenGroundFeatureProfiles.featureKey(category.id())
+                    ),
+                    CountPlacement.of(category.attemptsPerChunk()),
                     InSquarePlacement.spread(),
                     PlacementUtils.HEIGHTMAP_OCEAN_FLOOR,
                     BiomeFilter.biome(),
@@ -107,9 +101,7 @@ public class EcohavenWorldPlacedFeatures {
         PlacementUtils.register(
                 context,
                 WoodlandSurfaceFeature.PLACED_FEATURE_KEY,
-                features.getOrThrow(
-                        WoodlandSurfaceFeature.FEATURE_KEY
-                ),
+                features.getOrThrow(WoodlandSurfaceFeature.FEATURE_KEY),
                 CountPlacement.of(1),
                 InSquarePlacement.spread(),
                 PlacementUtils.HEIGHTMAP_OCEAN_FLOOR,
@@ -120,9 +112,7 @@ public class EcohavenWorldPlacedFeatures {
         PlacementUtils.register(
                 context,
                 VegetationFeature.PLACED_FEATURE_KEY,
-                features.getOrThrow(
-                        VegetationFeature.FEATURE_KEY
-                ),
+                features.getOrThrow(VegetationFeature.FEATURE_KEY),
                 CountPlacement.of(1),
                 InSquarePlacement.spread(),
                 PlacementUtils.HEIGHTMAP_OCEAN_FLOOR,
@@ -162,9 +152,8 @@ public class EcohavenWorldPlacedFeatures {
         );
     }
 
-    private static PlacementModifier treeCountPlacement(
-            EcohavenTreeProfiles.TreeSpawn tree
-    ) {
+    private static net.minecraft.world.level.levelgen.placement.PlacementModifier
+            treeCountPlacement(EcohavenTreeProfiles.TreeSpawn tree) {
         if (tree.extraChance() == 0.0F) {
             return CountPlacement.of(tree.baseCount());
         }

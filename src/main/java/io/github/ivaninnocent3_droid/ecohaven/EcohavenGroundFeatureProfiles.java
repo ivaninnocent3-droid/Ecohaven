@@ -1,152 +1,146 @@
 package io.github.ivaninnocent3_droid.ecohaven;
 
+import java.util.LinkedHashMap;
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 
 import net.minecraft.core.registries.Registries;
 import net.minecraft.resources.Identifier;
 import net.minecraft.resources.ResourceKey;
 import net.minecraft.world.level.biome.Biome;
+import net.minecraft.world.level.levelgen.feature.Feature;
+import net.minecraft.world.level.levelgen.placement.PlacedFeature;
 
 /**
- * Biome-specific spawn settings for NBT-based ground details.
+ * Shared configuration for template-based ground objects.
  *
- * Fallen logs are deliberately kept separate from tree placement and
- * surface-block replacement. Each spawn controls its own family weights
- * and number of placement attempts per chunk.
+ * Wood eligibility and relative frequency are derived from the biome's
+ * Ecohaven tree families. Thus a mixed oak/birch biome can produce both
+ * oak and birch logs, stumps and wood piles.
  */
 public final class EcohavenGroundFeatureProfiles {
 
     private EcohavenGroundFeatureProfiles() {}
 
-    public record FamilySpawn(
-            String family,
-            int weight,
-            Map<String, Integer> variantWeights
-    ) {
-        public FamilySpawn {
-            if (family == null || family.isBlank()) {
-                throw new IllegalArgumentException(
-                        "Ground-feature family cannot be blank"
-                );
-            }
-            if (weight < 1) {
-                throw new IllegalArgumentException(
-                        "Ground-feature family weight must be at least 1"
-                );
-            }
-
-            variantWeights = Map.copyOf(variantWeights);
-            variantWeights.forEach((variant, variantWeight) -> {
-                if (variant == null || variant.isBlank()) {
-                    throw new IllegalArgumentException(
-                            "Ground-feature variant cannot be blank"
-                    );
-                }
-                if (variantWeight == null || variantWeight < 1) {
-                    throw new IllegalArgumentException(
-                            "Ground-feature variant weight must be at least 1: "
-                                    + family + "_" + variant
-                    );
-                }
-            });
-        }
-
-        public static FamilySpawn family(String family) {
-            return new FamilySpawn(family, 1, Map.of());
-        }
-
-        public static FamilySpawn family(
-                String family,
-                int weight,
-                Map<String, Integer> variantWeights
-        ) {
-            return new FamilySpawn(family, weight, variantWeights);
-        }
-    }
-
-    public record LogSpawn(
-            String id,
-            ResourceKey<Biome> biome,
-            List<FamilySpawn> families,
-            int attemptsPerChunk
-    ) {
-        public LogSpawn {
+    public record Category(String id, int attemptsPerChunk) {
+        public Category {
             if (id == null || id.isBlank()) {
-                throw new IllegalArgumentException(
-                        "Fallen-log spawn id cannot be blank"
-                );
-            }
-            families = List.copyOf(families);
-            if (families.isEmpty()) {
-                throw new IllegalArgumentException(
-                        "Fallen-log spawn must have at least one family: " + id
-                );
+                throw new IllegalArgumentException("Ground-object category cannot be blank");
             }
             if (attemptsPerChunk < 1) {
                 throw new IllegalArgumentException(
-                        "Fallen-log attempts must be at least 1: " + id
+                        "Ground-object attempts must be positive: " + id
                 );
             }
         }
-
-        public ResourceKey<net.minecraft.world.level.levelgen.feature.Feature>
-                featureKey() {
-            return ResourceKey.create(
-                    Registries.FEATURE,
-                    Ecohaven.id("ground_features/fallen_logs/" + id)
-            );
-        }
-
-        public ResourceKey<net.minecraft.world.level.levelgen.placement.PlacedFeature>
-                placedFeatureKey() {
-            return ResourceKey.create(
-                    Registries.PLACED_FEATURE,
-                    Ecohaven.id("ground_feature_placements/fallen_logs/" + id)
-            );
-        }
     }
 
-    private static ResourceKey<Biome> biome(String path) {
-        return ResourceKey.create(
-                Registries.BIOME,
-                Identifier.fromNamespaceAndPath("minecraft", path)
-        );
-    }
-
-    private static LogSpawn oakLog(
-            String id,
-            String biome,
-            int attemptsPerChunk
-    ) {
-        return new LogSpawn(
-                id,
-                biome(biome),
-                List.of(
-                        FamilySpawn.family("oak", 4, Map.of()),
-                        FamilySpawn.family("small_rock", 5, Map.of()),
-                        FamilySpawn.family("large_rock", 3, Map.of()),
-                        FamilySpawn.family("boulder", 1, Map.of()),
-                        FamilySpawn.family("wood_pile", 2, Map.of()),
-                        FamilySpawn.family("stump", 3, Map.of())
-                ),
-                attemptsPerChunk
-        );
-    }
-
-    /*
-     * First implementation: oak logs in temperate woodland biomes.
-     * Add birch, spruce, jungle and other families once their NBT templates
-     * have been created in the corresponding family directory.
-     */
-    private static final List<LogSpawn> LOG_SPAWNS = List.of(
-            oakLog("forest_oak_logs", "forest", 1),
-            oakLog("flower_forest_oak_logs", "flower_forest", 1),
-            oakLog("dappled_forest_oak_logs", "dappled_forest", 1),
-            oakLog("windswept_forest_oak_logs", "windswept_forest", 1)
+    private static final List<Category> CATEGORIES = List.of(
+            new Category("fallen_logs", 1),
+            new Category("stumps", 1),
+            new Category("wood_piles", 1),
+            new Category("small_rocks", 3),
+            new Category("large_rocks", 2),
+            new Category("boulders", 1)
     );
 
-    public static List<LogSpawn> allLogSpawns() {
-        return LOG_SPAWNS;
+    private static final Set<String> CATEGORY_IDS = CATEGORIES.stream()
+            .map(Category::id)
+            .collect(java.util.stream.Collectors.toUnmodifiableSet());
+
+    public static List<Category> categories() {
+        return CATEGORIES;
+    }
+
+    public static List<String> categoryIds() {
+        return CATEGORIES.stream().map(Category::id).toList();
+    }
+
+    public static boolean isKnownCategory(String id) {
+        return CATEGORY_IDS.contains(id);
+    }
+
+    public static Category category(String id) {
+        return CATEGORIES.stream()
+                .filter(category -> category.id().equals(id))
+                .findFirst()
+                .orElseThrow(() -> new IllegalArgumentException(
+                        "Unknown ground-object category: " + id
+                ));
+    }
+
+    public static ResourceKey<Feature> featureKey(String category) {
+        return ResourceKey.create(
+                Registries.FEATURE,
+                Ecohaven.id("ground_objects/" + category)
+        );
+    }
+
+    public static ResourceKey<PlacedFeature> placedFeatureKey(String category) {
+        return ResourceKey.create(
+                Registries.PLACED_FEATURE,
+                Ecohaven.id("ground_object_placements/" + category)
+        );
+    }
+
+    private static final Map<ResourceKey<Biome>, Map<String, Integer>>
+            WOOD_WEIGHTS_BY_BIOME = buildWoodWeights();
+
+    private static final Set<String> KNOWN_WOOD_TYPES = buildKnownWoodTypes();
+
+    /**
+     * Cached tree-family weights for the biome. This avoids walking the
+     * complete tree-profile list during every world-generation attempt.
+     */
+    public static Map<String, Integer> woodWeightsFor(ResourceKey<Biome> biome) {
+        return WOOD_WEIGHTS_BY_BIOME.getOrDefault(biome, Map.of());
+    }
+
+    private static Map<ResourceKey<Biome>, Map<String, Integer>> buildWoodWeights() {
+        Map<ResourceKey<Biome>, Map<String, Integer>> byBiome = new LinkedHashMap<>();
+
+        for (EcohavenTreeProfiles.BiomeProfile profile :
+                EcohavenTreeProfiles.profiles()) {
+            Map<String, Integer> weights =
+                    new LinkedHashMap<>(byBiome.getOrDefault(profile.biome(), Map.of()));
+
+            for (EcohavenTreeProfiles.TreeSpawn tree : profile.trees()) {
+                for (EcohavenTreeProfiles.FamilySpawn family : tree.families()) {
+                    weights.merge(family.family(), family.weight(), Math::addExact);
+                }
+            }
+
+            byBiome.put(profile.biome(), Map.copyOf(weights));
+        }
+
+        return Map.copyOf(byBiome);
+    }
+
+    /**
+     * Recognise vanilla wood keys even before Ecohaven has a tree profile for
+     * that species, plus any custom tree-family names already configured.
+     */
+    public static Set<String> knownWoodTypes() {
+        return KNOWN_WOOD_TYPES;
+    }
+
+    private static Set<String> buildKnownWoodTypes() {
+        Set<String> materials = new LinkedHashSet<>(Set.of(
+                "oak", "birch", "spruce", "jungle", "acacia", "dark_oak",
+                "mangrove", "cherry", "bamboo", "pale_oak", "crimson", "warped"
+        ));
+
+        for (EcohavenTreeProfiles.BiomeProfile profile :
+                EcohavenTreeProfiles.profiles()) {
+            for (EcohavenTreeProfiles.TreeSpawn tree : profile.trees()) {
+                for (EcohavenTreeProfiles.FamilySpawn family : tree.families()) {
+                    materials.add(family.family());
+                }
+            }
+        }
+
+        return Set.copyOf(materials);
     }
 }

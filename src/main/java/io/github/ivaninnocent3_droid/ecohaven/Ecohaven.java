@@ -1,6 +1,7 @@
 package io.github.ivaninnocent3_droid.ecohaven;
 
 import io.github.ivaninnocent3_droid.ecohaven.ecology.vegetation.VegetationGrowth;
+import io.github.ivaninnocent3_droid.ecohaven.ecology.vegetation.VegetationFeature;
 
 import net.fabricmc.api.ModInitializer;
 import net.fabricmc.fabric.api.biome.v1.BiomeModifications;
@@ -13,24 +14,18 @@ import net.minecraft.world.level.levelgen.GenerationStep;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
-import io.github.ivaninnocent3_droid.ecohaven.ecology.vegetation.VegetationFeature;
 import net.fabricmc.fabric.api.event.lifecycle.v1.ServerLifecycleEvents;
 import net.minecraft.world.level.biome.Biome;
-
 
 public class Ecohaven implements ModInitializer {
     public static final String MOD_ID = "ecohaven";
     public static final Logger LOGGER = LoggerFactory.getLogger(MOD_ID);
 
-
-
     @Override
     public void onInitialize() {
         LOGGER.info("Ecohaven initialised.");
 
-        ServerLifecycleEvents.SERVER_STARTED.register(
-                Ecohaven::logBiomeFeatures
-        );
+        ServerLifecycleEvents.SERVER_STARTED.register(Ecohaven::logBiomeFeatures);
 
         WoodlandSurfaceFeature.register();
         VegetationFeature.register();
@@ -38,7 +33,7 @@ public class Ecohaven implements ModInitializer {
         VegetationGrowth.register();
 
         for (EcohavenTreeProfiles.BiomeProfile profile :
-        EcohavenTreeProfiles.profiles()) {
+                EcohavenTreeProfiles.profiles()) {
 
             var selector = BiomeSelectors.includeByKey(profile.biome());
 
@@ -53,7 +48,6 @@ public class Ecohaven implements ModInitializer {
                         // Remove only the vanilla tree features assigned to this biome.
                         for (String vanillaTreeFeature :
                                 profile.vanillaTreeFeaturesToRemove()) {
-
                             generation.removeFeature(
                                     ResourceKey.create(
                                             Registries.PLACED_FEATURE,
@@ -66,24 +60,24 @@ public class Ecohaven implements ModInitializer {
                         }
 
                         // Add this biome's custom Ecohaven trees.
-                        for (EcohavenTreeProfiles.TreeSpawn tree :
-                                profile.trees()) {
-
+                        for (EcohavenTreeProfiles.TreeSpawn tree : profile.trees()) {
                             generation.addFeature(
                                     GenerationStep.Decoration.VEGETAL_DECORATION,
                                     EcohavenTreeProfiles.placedFeatureKey(tree)
                             );
                         }
 
-                        // Add fallen logs after trees but before surface and plant decoration.
-                        for (EcohavenGroundFeatureProfiles.LogSpawn logSpawn :
-                                EcohavenGroundFeatureProfiles.allLogSpawns()) {
-                            if (logSpawn.biome().equals(profile.biome())) {
-                                generation.addFeature(
-                                        GenerationStep.Decoration.VEGETAL_DECORATION,
-                                        logSpawn.placedFeatureKey()
-                                );
-                            }
+                        // Add all template-based ground-object categories.
+                        // Each feature chooses among this biome's configured
+                        // tree species, so mixed-tree biomes can use both woods.
+                        for (EcohavenGroundFeatureProfiles.Category category :
+                                EcohavenGroundFeatureProfiles.categories()) {
+                            generation.addFeature(
+                                    GenerationStep.Decoration.VEGETAL_DECORATION,
+                                    EcohavenGroundFeatureProfiles.placedFeatureKey(
+                                            category.id()
+                                    )
+                            );
                         }
 
                         // Add woodland surface generation.
@@ -95,6 +89,7 @@ public class Ecohaven implements ModInitializer {
                                 GenerationStep.Decoration.VEGETAL_DECORATION,
                                 VegetationFeature.PLACED_FEATURE_KEY
                         );
+
                         if (profile.id().equals("forest")) {
                             generation.addFeature(
                                     GenerationStep.Decoration.VEGETAL_DECORATION,
@@ -107,7 +102,8 @@ public class Ecohaven implements ModInitializer {
         }
 
         // Ground details are configured independently from tree profiles.
-        for (GroundFeatureProfiles.Profile groundProfile : GroundFeatureProfiles.profiles()) {
+        for (GroundFeatureProfiles.Profile groundProfile :
+                GroundFeatureProfiles.profiles()) {
             BiomeModifications.create(
                     id("ground_details/" + groundProfile.id())
             ).add(
@@ -124,30 +120,26 @@ public class Ecohaven implements ModInitializer {
     public static Identifier id(String path) {
         return Identifier.fromNamespaceAndPath(MOD_ID, path);
     }
-    
+
     private static void logBiomeFeatures(
             net.minecraft.server.MinecraftServer server
     ) {
-        var biomeRegistry = server.registryAccess()
-                .lookupOrThrow(Registries.BIOME);
+        var biomeRegistry = server.registryAccess().lookupOrThrow(Registries.BIOME);
 
-        LOGGER.info("========== ECohaven BIOME FEATURE REPORT ==========");
+        LOGGER.info("========== ECOHAVEN BIOME FEATURE REPORT ==========");
 
         for (var biomeId : biomeRegistry.keySet()) {
             var biomeEntry = biomeRegistry.get(biomeId);
-
             if (biomeEntry.isEmpty()) {
                 continue;
             }
 
             Biome biome = biomeEntry.get().value();
-
             if (biome == null) {
                 continue;
             }
 
             LOGGER.info("BIOME: {}", biomeId);
-
             for (var featureStep : biome.getGenerationSettings().features()) {
                 for (var featureHolder : featureStep) {
                     featureHolder.unwrapKey().ifPresent(key ->
@@ -157,6 +149,6 @@ public class Ecohaven implements ModInitializer {
             }
         }
 
-        LOGGER.info("========== END BIOME FEATURE REPORT ==========");
+        LOGGER.info("========== END ECOHAVEN BIOME FEATURE REPORT ==========");
     }
 }

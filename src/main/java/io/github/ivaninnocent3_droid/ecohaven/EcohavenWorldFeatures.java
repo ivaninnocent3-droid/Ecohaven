@@ -1,4 +1,3 @@
-
 package io.github.ivaninnocent3_droid.ecohaven;
 
 import java.util.HashSet;
@@ -22,7 +21,7 @@ public class EcohavenWorldFeatures {
                 List.of(BlockIgnoreProcessor.STRUCTURE_AND_AIR)
         );
 
-        Map<String, List<EcohavenTreeTemplateCatalog.TreeTemplate>> catalog =
+        Map<String, List<EcohavenTreeTemplateCatalog.TreeTemplate>> treeCatalog =
                 EcohavenTreeTemplateCatalog.discover();
 
         // Register tree features.
@@ -34,34 +33,26 @@ public class EcohavenWorldFeatures {
 
             int addedTemplates = 0;
 
-            for (EcohavenTreeProfiles.FamilySpawn family :
-                    tree.families()) {
-
+            for (EcohavenTreeProfiles.FamilySpawn family : tree.families()) {
                 List<EcohavenTreeTemplateCatalog.TreeTemplate> variants =
-                        catalog.get(family.family());
+                        treeCatalog.get(family.family());
 
                 if (variants == null || variants.isEmpty()) {
                     throw new IllegalStateException(
                             "Tree family '" + family.family()
-                                    + "' is configured for spawn '"
-                                    + tree.id()
+                                    + "' is configured for spawn '" + tree.id()
                                     + "' but no matching NBT templates were discovered."
                     );
                 }
 
                 Set<String> discoveredVariants = new HashSet<>();
 
-                for (EcohavenTreeTemplateCatalog.TreeTemplate variant :
-                        variants) {
-
+                for (EcohavenTreeTemplateCatalog.TreeTemplate variant : variants) {
                     discoveredVariants.add(variant.variant());
 
                     int variantWeight = family.variantWeights()
                             .getOrDefault(variant.variant(), 1);
-
                     int sizeWeight = tree.sizeWeights().weight(variant.size());
-
-                    // A size with weight zero is disabled for this biome.
                     if (sizeWeight == 0) {
                         continue;
                     }
@@ -72,25 +63,17 @@ public class EcohavenWorldFeatures {
                     );
 
                     templates.add(
-                            TemplateFeature.TemplateEntry.of(
-                                    variant.template()
-                            ),
+                            TemplateFeature.TemplateEntry.of(variant.template()),
                             finalWeight
                     );
-
                     addedTemplates++;
                 }
 
-                // Ensure explicitly configured variants actually exist.
-                for (String configuredVariant :
-                        family.variantWeights().keySet()) {
-
+                for (String configuredVariant : family.variantWeights().keySet()) {
                     if (!discoveredVariants.contains(configuredVariant)) {
                         throw new IllegalStateException(
-                                "Tree variant '" + family.family()
-                                        + "_" + configuredVariant
-                                        + "' is configured for spawn '"
-                                        + tree.id()
+                                "Tree variant '" + family.family() + "_" + configuredVariant
+                                        + "' is configured for spawn '" + tree.id()
                                         + "' but no matching NBT template exists."
                         );
                     }
@@ -114,80 +97,19 @@ public class EcohavenWorldFeatures {
             );
         }
 
-        // Fallen logs use the same vanilla NBT TemplateFeature mechanism as trees.
-        // Their templates are discovered during datagen, not at runtime.
-        Map<String, List<EcohavenGroundFeatureCatalog.LogTemplate>> logCatalog =
+        // Ground-object templates are discovered only during datagen.
+        // Empty categories are registered as safe no-op features, allowing
+        // new NBT families to be added without changing runtime code.
+        Map<String, List<GroundObjectFeature.TemplateChoice>> groundCatalog =
                 EcohavenGroundFeatureCatalog.discover();
 
-        for (EcohavenGroundFeatureProfiles.LogSpawn logSpawn :
-                EcohavenGroundFeatureProfiles.allLogSpawns()) {
-
-            WeightedList.Builder<TemplateFeature.TemplateEntry> templates =
-                    new WeightedList.Builder<>();
-
-            int addedTemplates = 0;
-
-            for (EcohavenGroundFeatureProfiles.FamilySpawn family :
-                    logSpawn.families()) {
-
-                List<EcohavenGroundFeatureCatalog.LogTemplate> variants =
-                        logCatalog.get(family.family());
-
-                if (variants == null || variants.isEmpty()) {
-                    // Optional object family: it becomes active automatically
-                    // when one or more matching NBT templates are added.
-                    continue;
-                }
-
-                Set<String> discoveredVariants = new HashSet<>();
-
-                for (EcohavenGroundFeatureCatalog.LogTemplate variant :
-                        variants) {
-
-                    discoveredVariants.add(variant.variant());
-
-                    int variantWeight = family.variantWeights()
-                            .getOrDefault(variant.variant(), 1);
-
-                    int finalWeight = Math.multiplyExact(
-                            family.weight(),
-                            variantWeight
-                    );
-
-                    templates.add(
-                            TemplateFeature.TemplateEntry.of(variant.template()),
-                            finalWeight
-                    );
-
-                    addedTemplates++;
-                }
-
-                for (String configuredVariant :
-                        family.variantWeights().keySet()) {
-
-                    if (!discoveredVariants.contains(configuredVariant)) {
-                        throw new IllegalStateException(
-                                "Fallen-log variant '" + family.family()
-                                        + "_" + configuredVariant
-                                        + "' is configured for spawn '"
-                                        + logSpawn.id()
-                                        + "' but no matching NBT template exists."
-                        );
-                    }
-                }
-            }
-
-            if (addedTemplates == 0) {
-                throw new IllegalStateException(
-                        "Fallen-log spawn '" + logSpawn.id()
-                                + "' has no valid templates."
-                );
-            }
-
+        for (EcohavenGroundFeatureProfiles.Category category :
+                EcohavenGroundFeatureProfiles.categories()) {
             context.register(
-                    logSpawn.featureKey(),
-                    new TemplateFeature(
-                            templates.build(),
+                    EcohavenGroundFeatureProfiles.featureKey(category.id()),
+                    new GroundObjectFeature(
+                            category.id(),
+                            groundCatalog.getOrDefault(category.id(), List.of()),
                             java.util.Optional.of(Holder.direct(processors))
                     )
             );
