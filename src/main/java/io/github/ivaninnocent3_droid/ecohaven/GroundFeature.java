@@ -102,7 +102,7 @@ public final class GroundFeature implements Feature {
             changed |= switch (detail) {
                 case MOSS -> placeMoss(level, groundPos, ground, random);
                 case MUSHROOM -> placeMushroom(level, groundPos, random);
-                case STONE -> placeStone(level, groundPos, random);
+                case STONE -> placeStone(level, groundPos, profile, random);
                 case SOIL -> placeSoilPatch(level, groundPos, ground, random);
                 case MUD -> placeWetSoil(level, groundPos, ground, Blocks.MUD, random);
                 case CLAY -> placeWetSoil(level, groundPos, ground, Blocks.CLAY, random);
@@ -174,14 +174,60 @@ public final class GroundFeature implements Feature {
     }
 
     private static boolean placeStone(
-            WorldGenLevel level, BlockPos groundPos, RandomSource random
+            WorldGenLevel level,
+            BlockPos groundPos,
+            GroundFeatureProfiles.Profile profile,
+            RandomSource random
     ) {
-        Block slab = switch (random.nextInt(3)) {
-            case 0 -> Blocks.STONE_SLAB;
-            case 1 -> Blocks.ANDESITE_SLAB;
-            default -> Blocks.COBBLESTONE_SLAB;
-        };
-        BlockState state = slab.defaultBlockState().setValue(SlabBlock.TYPE, SlabType.BOTTOM);
+        GroundFeatureProfiles.StonePalette palette =
+                GroundFeatureProfiles.stonePaletteFor(profile.biome());
+        if (palette.totalWeight() <= 0) {
+            return false;
+        }
+
+        int roll = random.nextInt(palette.totalWeight());
+        Block slab;
+        if ((roll -= palette.stoneWeight()) < 0) {
+            slab = Blocks.STONE_SLAB;
+        } else if ((roll -= palette.cobblestoneWeight()) < 0) {
+            slab = Blocks.COBBLESTONE_SLAB;
+        } else if ((roll -= palette.andesiteWeight()) < 0) {
+            slab = Blocks.ANDESITE_SLAB;
+        } else if ((roll -= palette.dioriteWeight()) < 0) {
+            slab = Blocks.DIORITE_SLAB;
+        } else if ((roll -= palette.graniteWeight()) < 0) {
+            slab = Blocks.GRANITE_SLAB;
+        } else if ((roll -= palette.tuffWeight()) < 0) {
+            slab = Blocks.TUFF_SLAB;
+        } else {
+            slab = Blocks.STONE_BRICK_SLAB;
+        }
+
+        // Humidity is an independent condition modifier. Biome humidity
+        // supplies the baseline; nearby water adds a local microclimate bonus.
+        float humidity = Math.min(
+                1.0F,
+                palette.humidity() * 0.70F
+                        + calculateMoisture(level, groundPos) * 0.30F
+        );
+        float mossChance = humidity * 0.65F;
+
+        // Vanilla has a mossy cobblestone block but no mossy cobblestone slab.
+        // Use the full block for that variant; other stone fragments remain slabs.
+        if (slab == Blocks.COBBLESTONE_SLAB && random.nextFloat() < mossChance) {
+            return placeAbove(
+                    level,
+                    groundPos,
+                    Blocks.MOSSY_COBBLESTONE.defaultBlockState()
+            );
+        }
+
+        if (slab == Blocks.STONE_BRICK_SLAB && random.nextFloat() < mossChance) {
+            slab = Blocks.MOSSY_STONE_BRICK_SLAB;
+        }
+
+        BlockState state = slab.defaultBlockState()
+                .setValue(SlabBlock.TYPE, SlabType.BOTTOM);
         return placeAbove(level, groundPos, state);
     }
 

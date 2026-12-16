@@ -134,12 +134,9 @@ public class EcohavenWorldFeatures {
                         logCatalog.get(family.family());
 
                 if (variants == null || variants.isEmpty()) {
-                    throw new IllegalStateException(
-                            "Fallen-log family '" + family.family()
-                                    + "' is configured for spawn '"
-                                    + logSpawn.id()
-                                    + "' but no matching NBT templates were discovered."
-                    );
+                    // Optional object family: it becomes active automatically
+                    // when one or more matching NBT templates are added.
+                    continue;
                 }
 
                 Set<String> discoveredVariants = new HashSet<>();

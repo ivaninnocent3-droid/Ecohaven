@@ -95,6 +95,72 @@ public final class GroundFeatureProfiles {
                     Function.identity()
             ));
 
+    /**
+     * The stone palette controls which small stone fragments can appear in a
+     * biome. Humidity is a separate environmental modifier: it increases the
+     * chance of moss-covered variants without changing the selected stone
+     * family weights.
+     */
+    public record StonePalette(
+            int stoneWeight,
+            int cobblestoneWeight,
+            int andesiteWeight,
+            int dioriteWeight,
+            int graniteWeight,
+            int tuffWeight,
+            int stoneBricksWeight,
+            float humidity
+    ) {
+        public StonePalette {
+            if (stoneWeight < 0 || cobblestoneWeight < 0 || andesiteWeight < 0
+                    || dioriteWeight < 0 || graniteWeight < 0 || tuffWeight < 0
+                    || stoneBricksWeight < 0) {
+                throw new IllegalArgumentException("Stone weights cannot be negative");
+            }
+            if (humidity < 0.0F || humidity > 1.0F) {
+                throw new IllegalArgumentException("Stone humidity must be in [0, 1]");
+            }
+        }
+
+        public int totalWeight() {
+            return stoneWeight + cobblestoneWeight + andesiteWeight
+                    + dioriteWeight + graniteWeight + tuffWeight
+                    + stoneBricksWeight;
+        }
+    }
+
+    private static StonePalette stones(
+            int stone, int cobble, int andesite, int diorite,
+            int granite, int tuff, int stoneBricks, float humidity
+    ) {
+        return new StonePalette(
+                stone, cobble, andesite, diorite,
+                granite, tuff, stoneBricks, humidity
+        );
+    }
+
+    private static final StonePalette DEFAULT_STONE_PALETTE =
+            stones(3, 3, 2, 1, 1, 1, 1, 0.35F);
+
+    private static final Map<ResourceKey<Biome>, StonePalette> STONE_PALETTES =
+            Map.ofEntries(
+                    Map.entry(biome("forest"), stones(2, 5, 2, 1, 1, 1, 1, 0.58F)),
+                    Map.entry(biome("birch_forest"), stones(2, 4, 2, 1, 1, 1, 1, 0.52F)),
+                    Map.entry(biome("flower_forest"), stones(3, 3, 2, 1, 1, 1, 1, 0.48F)),
+                    Map.entry(biome("dappled_forest"), stones(2, 4, 2, 1, 1, 1, 1, 0.72F)),
+                    Map.entry(biome("windswept_forest"), stones(3, 2, 4, 3, 3, 2, 1, 0.20F)),
+                    Map.entry(biome("dark_forest"), stones(1, 6, 1, 1, 1, 1, 2, 0.88F)),
+                    Map.entry(biome("old_growth_birch_forest"), stones(2, 4, 2, 1, 1, 1, 1, 0.58F)),
+                    Map.entry(biome("jungle"), stones(1, 3, 1, 1, 1, 3, 1, 0.94F)),
+                    Map.entry(biome("sparse_jungle"), stones(2, 3, 2, 1, 1, 2, 1, 0.72F)),
+                    Map.entry(biome("swamp"), stones(1, 5, 1, 1, 1, 1, 2, 1.0F)),
+                    Map.entry(biome("mangrove_swamp"), stones(1, 4, 1, 1, 1, 2, 2, 1.0F))
+            );
+
+    public static StonePalette stonePaletteFor(ResourceKey<Biome> biome) {
+        return STONE_PALETTES.getOrDefault(biome, DEFAULT_STONE_PALETTE);
+    }
+
     public static List<Profile> profiles() {
         return PROFILES;
     }

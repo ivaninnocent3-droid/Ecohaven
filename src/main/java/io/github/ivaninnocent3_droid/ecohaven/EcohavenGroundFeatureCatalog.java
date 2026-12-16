@@ -26,7 +26,7 @@ import net.minecraft.resources.Identifier;
 public final class EcohavenGroundFeatureCatalog {
 
     private static final String RESOURCE_PATH =
-            "src/main/resources/data/ecohaven/structure/ground_features/fallen_logs";
+            "src/main/resources/data/ecohaven/structure/ground_features";
 
     private static final Pattern TEMPLATE_PATTERN =
             Pattern.compile("^(.+)_([0-9]+)\\.nbt$");
@@ -43,7 +43,7 @@ public final class EcohavenGroundFeatureCatalog {
         Path root = findTemplateRoot();
         Map<String, List<LogTemplate>> families = new LinkedHashMap<>();
 
-        try (var paths = Files.list(root)) {
+        try (var paths = Files.walk(root)) {
             paths
                     .filter(Files::isRegularFile)
                     .filter(path -> path.getFileName().toString().endsWith(".nbt"))
@@ -112,16 +112,18 @@ public final class EcohavenGroundFeatureCatalog {
             );
         }
 
-        Identifier template = Ecohaven.id(
-                "ground_features/fallen_logs/" + filename.substring(
-                        0,
-                        filename.length() - ".nbt".length()
-                )
-        );
+        String relativePath = rootRelativeTemplatePath(path);
+        Identifier template = Ecohaven.id("ground_features/" + relativePath);
 
         families
                 .computeIfAbsent(family, ignored -> new ArrayList<>())
                 .add(new LogTemplate(family, variant, template));
+    }
+
+    private static String rootRelativeTemplatePath(Path path) {
+        Path root = findTemplateRoot();
+        String relative = root.relativize(path).toString().replace('\\', '/');
+        return relative.substring(0, relative.length() - ".nbt".length());
     }
 
     private static int variantNumber(String variant) {

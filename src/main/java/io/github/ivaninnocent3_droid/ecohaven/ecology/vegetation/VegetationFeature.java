@@ -799,12 +799,6 @@ if (species == null) {
     return false;
 }
 
-// Flowers are intentionally less common than grass and ferns.
-if (forcedSpecies == null
-        && species.role() == PlantRole.SPECIAL
-        && random.nextFloat() < 0.5F) {
-    return false;
-}
 
 BlockState plantState =
         species.block().defaultBlockState();

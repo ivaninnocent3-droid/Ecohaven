@@ -122,7 +122,14 @@ public final class EcohavenGroundFeatureProfiles {
         return new LogSpawn(
                 id,
                 biome(biome),
-                List.of(FamilySpawn.family("oak")),
+                List.of(
+                        FamilySpawn.family("oak", 4, Map.of()),
+                        FamilySpawn.family("small_rock", 5, Map.of()),
+                        FamilySpawn.family("large_rock", 3, Map.of()),
+                        FamilySpawn.family("boulder", 1, Map.of()),
+                        FamilySpawn.family("wood_pile", 2, Map.of()),
+                        FamilySpawn.family("stump", 3, Map.of())
+                ),
                 attemptsPerChunk
         );
     }

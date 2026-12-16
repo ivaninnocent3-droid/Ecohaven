@@ -57,7 +57,10 @@ public class EcohavenWorldPlacedFeatures {
                     PlacementUtils.HEIGHTMAP_OCEAN_FLOOR,
                     BiomeFilter.biome(),
                     BlockPredicateFilter.forPredicate(
-                            BlockPredicate.wouldSurvive(tree.groundCheck())
+                            BlockPredicate.allOf(
+                                    BlockPredicate.ONLY_IN_AIR_PREDICATE,
+                                    BlockPredicate.wouldSurvive(tree.groundCheck())
+                            )
                     )
             );
         }
@@ -75,14 +78,26 @@ public class EcohavenWorldPlacedFeatures {
                     PlacementUtils.HEIGHTMAP_OCEAN_FLOOR,
                     BiomeFilter.biome(),
                     BlockPredicateFilter.forPredicate(
-                            BlockPredicate.matchesBlocks(
-                                    Direction.DOWN,
-                                    Blocks.GRASS_BLOCK,
-                                    Blocks.DIRT,
-                                    Blocks.COARSE_DIRT,
-                                    Blocks.PODZOL,
-                                    Blocks.MYCELIUM,
-                                    Blocks.MOSS_BLOCK
+                            BlockPredicate.allOf(
+                                    BlockPredicate.ONLY_IN_AIR_PREDICATE,
+                                    BlockPredicate.matchesBlocks(
+                                            Direction.DOWN,
+                                            Blocks.GRASS_BLOCK,
+                                            Blocks.DIRT,
+                                            Blocks.COARSE_DIRT,
+                                            Blocks.PODZOL,
+                                            Blocks.MYCELIUM,
+                                            Blocks.MOSS_BLOCK,
+                                            Blocks.STONE,
+                                            Blocks.COBBLESTONE,
+                                            Blocks.MOSSY_COBBLESTONE,
+                                            Blocks.ANDESITE,
+                                            Blocks.DIORITE,
+                                            Blocks.GRANITE,
+                                            Blocks.TUFF,
+                                            Blocks.DEEPSLATE,
+                                            Blocks.GRAVEL
+                                    )
                             )
                     )
             );
