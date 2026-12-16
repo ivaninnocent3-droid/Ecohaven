@@ -9,8 +9,10 @@ public class EcohavenDataGenerator implements DataGeneratorEntrypoint {
 
     @Override
     public void onInitializeDataGenerator(FabricDataGenerator fabricDataGenerator) {
+        // The datagen entrypoint can be initialized independently of the normal
+        // ModInitializer. Ensure the custom feature codec is registered here too.
+        GroundObjectFeature.register();
         FabricDataGenerator.Pack pack = fabricDataGenerator.createPack();
-
         pack.addProvider(EcohavenWorldgenProvider::new);
     }
 

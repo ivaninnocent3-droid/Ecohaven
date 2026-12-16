@@ -1,5 +1,6 @@
 {
-  "type": "minecraft:template",
+  "type": "ecohaven:ground_object",
+  "category": "boulders",
   "processors": {
     "processors": [
       {
@@ -13,10 +14,12 @@
   },
   "templates": [
     {
-      "data": {
-        "id": "ecohaven:ground_features/fallen_logs/oak_01"
-      },
-      "weight": 4
+      "biome": "",
+      "family": "boulder",
+      "material": "",
+      "template": "ecohaven:ground_features/boulders/boulder_01",
+      "variant": 1,
+      "weight": 1
     }
   ]
 }

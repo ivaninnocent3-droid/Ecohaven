@@ -1,5 +1,5 @@
 {
-  "feature": "ecohaven:ground_features/fallen_logs/dappled_forest_oak_logs",
+  "feature": "ecohaven:ground_objects/wood_piles",
   "placement": [
     {
       "type": "minecraft:count",
@@ -40,8 +40,14 @@
               "minecraft:diorite",
               "minecraft:granite",
               "minecraft:tuff",
+              "minecraft:calcite",
+              "minecraft:dripstone_block",
               "minecraft:deepslate",
-              "minecraft:gravel"
+              "minecraft:gravel",
+              "minecraft:sandstone",
+              "minecraft:red_sandstone",
+              "minecraft:basalt",
+              "minecraft:blackstone"
             ],
             "offset": [
               0,

@@ -21,147 +21,90 @@ import net.minecraft.world.level.levelgen.placement.PlacedFeature;
 public class EcohavenWorldPlacedFeatures {
 
     public static final ResourceKey<PlacedFeature>
-            REDUCED_LEAF_LITTER_PLACED_FEATURE_KEY =
-            ResourceKey.create(
-                    Registries.PLACED_FEATURE,
-                    Ecohaven.id("reduced_leaf_litter")
-            );
+            REDUCED_LEAF_LITTER_PLACED_FEATURE_KEY = ResourceKey.create(
+                    Registries.PLACED_FEATURE, Ecohaven.id("reduced_leaf_litter"));
 
-    private static final ResourceKey<Feature>
-            VANILLA_LEAF_LITTER_FEATURE_KEY =
-            ResourceKey.create(
-                    Registries.FEATURE,
-                    Identifier.fromNamespaceAndPath("minecraft", "leaf_litter")
-            );
+    private static final ResourceKey<Feature> VANILLA_LEAF_LITTER_FEATURE_KEY =
+            ResourceKey.create(Registries.FEATURE,
+                    Identifier.fromNamespaceAndPath("minecraft", "leaf_litter"));
 
     public static void configure(BootstrapContext<PlacedFeature> context) {
         HolderGetter<Feature> features = context.lookup(Registries.FEATURE);
 
         // Tree placement.
-        for (EcohavenTreeProfiles.TreeSpawn tree :
-                EcohavenTreeProfiles.allTreeSpawns()) {
-            PlacementUtils.register(
-                    context,
-                    EcohavenTreeProfiles.placedFeatureKey(tree),
+        for (EcohavenTreeProfiles.TreeSpawn tree : EcohavenTreeProfiles.allTreeSpawns()) {
+            PlacementUtils.register(context, EcohavenTreeProfiles.placedFeatureKey(tree),
                     features.getOrThrow(EcohavenTreeProfiles.featureKey(tree)),
-                    treeCountPlacement(tree),
-                    InSquarePlacement.spread(),
-                    PlacementUtils.HEIGHTMAP_OCEAN_FLOOR,
-                    BiomeFilter.biome(),
-                    BlockPredicateFilter.forPredicate(
-                            BlockPredicate.allOf(
-                                    BlockPredicate.ONLY_IN_AIR_PREDICATE,
-                                    BlockPredicate.wouldSurvive(tree.groundCheck())
-                            )
-                    )
-            );
+                    treeCountPlacement(tree), InSquarePlacement.spread(),
+                    PlacementUtils.HEIGHTMAP_OCEAN_FLOOR, BiomeFilter.biome(),
+                    BlockPredicateFilter.forPredicate(BlockPredicate.allOf(
+                            BlockPredicate.ONLY_IN_AIR_PREDICATE,
+                            BlockPredicate.wouldSurvive(tree.groundCheck()))));
         }
 
-        // One shared placement per object category. The feature itself
-        // selects an eligible material from the current biome's tree profile.
-        for (EcohavenGroundFeatureProfiles.Category category :
-                EcohavenGroundFeatureProfiles.categories()) {
-            PlacementUtils.register(
-                    context,
+        // One shared placement per object category. The feature chooses the
+        // material and biome-specific design from the current biome at runtime.
+        for (EcohavenGroundFeatureProfiles.Category category : EcohavenGroundFeatureProfiles.categories()) {
+            PlacementUtils.register(context,
                     EcohavenGroundFeatureProfiles.placedFeatureKey(category.id()),
-                    features.getOrThrow(
-                            EcohavenGroundFeatureProfiles.featureKey(category.id())
-                    ),
+                    features.getOrThrow(EcohavenGroundFeatureProfiles.featureKey(category.id())),
                     CountPlacement.of(category.attemptsPerChunk()),
-                    InSquarePlacement.spread(),
-                    PlacementUtils.HEIGHTMAP_OCEAN_FLOOR,
+                    InSquarePlacement.spread(), PlacementUtils.HEIGHTMAP_OCEAN_FLOOR,
                     BiomeFilter.biome(),
-                    BlockPredicateFilter.forPredicate(
-                            BlockPredicate.allOf(
-                                    BlockPredicate.ONLY_IN_AIR_PREDICATE,
-                                    BlockPredicate.matchesBlocks(
-                                            Direction.DOWN,
-                                            Blocks.GRASS_BLOCK,
-                                            Blocks.DIRT,
-                                            Blocks.COARSE_DIRT,
-                                            Blocks.PODZOL,
-                                            Blocks.MYCELIUM,
-                                            Blocks.MOSS_BLOCK,
-                                            Blocks.STONE,
-                                            Blocks.COBBLESTONE,
-                                            Blocks.MOSSY_COBBLESTONE,
-                                            Blocks.ANDESITE,
-                                            Blocks.DIORITE,
-                                            Blocks.GRANITE,
-                                            Blocks.TUFF,
-                                            Blocks.DEEPSLATE,
-                                            Blocks.GRAVEL
-                                    )
-                            )
-                    )
-            );
+                    BlockPredicateFilter.forPredicate(BlockPredicate.allOf(
+                            BlockPredicate.ONLY_IN_AIR_PREDICATE,
+                            BlockPredicate.matchesBlocks(Direction.DOWN,
+                                    Blocks.GRASS_BLOCK,
+                                    Blocks.DIRT,
+                                    Blocks.COARSE_DIRT,
+                                    Blocks.PODZOL,
+                                    Blocks.MYCELIUM,
+                                    Blocks.MOSS_BLOCK,
+                                    Blocks.STONE,
+                                    Blocks.COBBLESTONE,
+                                    Blocks.MOSSY_COBBLESTONE,
+                                    Blocks.ANDESITE,
+                                    Blocks.DIORITE,
+                                    Blocks.GRANITE,
+                                    Blocks.TUFF,
+                                    Blocks.CALCITE,
+                                    Blocks.DRIPSTONE_BLOCK,
+                                    Blocks.DEEPSLATE,
+                                    Blocks.GRAVEL,
+                                    Blocks.SANDSTONE,
+                                    Blocks.RED_SANDSTONE,
+                                    Blocks.BASALT,
+                                    Blocks.BLACKSTONE))));
         }
 
-        // Woodland surface feature.
-        PlacementUtils.register(
-                context,
-                WoodlandSurfaceFeature.PLACED_FEATURE_KEY,
+        PlacementUtils.register(context, WoodlandSurfaceFeature.PLACED_FEATURE_KEY,
                 features.getOrThrow(WoodlandSurfaceFeature.FEATURE_KEY),
-                CountPlacement.of(1),
-                InSquarePlacement.spread(),
-                PlacementUtils.HEIGHTMAP_OCEAN_FLOOR,
-                BiomeFilter.biome()
-        );
+                CountPlacement.of(1), InSquarePlacement.spread(),
+                PlacementUtils.HEIGHTMAP_OCEAN_FLOOR, BiomeFilter.biome());
 
-        // Runtime vegetation feature.
-        PlacementUtils.register(
-                context,
-                VegetationFeature.PLACED_FEATURE_KEY,
+        PlacementUtils.register(context, VegetationFeature.PLACED_FEATURE_KEY,
                 features.getOrThrow(VegetationFeature.FEATURE_KEY),
-                CountPlacement.of(1),
-                InSquarePlacement.spread(),
-                PlacementUtils.HEIGHTMAP_OCEAN_FLOOR,
-                BiomeFilter.biome()
-        );
+                CountPlacement.of(1), InSquarePlacement.spread(),
+                PlacementUtils.HEIGHTMAP_OCEAN_FLOOR, BiomeFilter.biome());
 
-        // Biome-aware ground details (moss, fungi, stones and wet-soil patches).
-        PlacementUtils.register(
-                context,
-                GroundFeature.PLACED_FEATURE_KEY,
+        PlacementUtils.register(context, GroundFeature.PLACED_FEATURE_KEY,
                 features.getOrThrow(GroundFeature.FEATURE_KEY),
-                CountPlacement.of(1),
-                InSquarePlacement.spread(),
-                PlacementUtils.HEIGHTMAP_OCEAN_FLOOR,
-                BiomeFilter.biome()
-        );
+                CountPlacement.of(1), InSquarePlacement.spread(),
+                PlacementUtils.HEIGHTMAP_OCEAN_FLOOR, BiomeFilter.biome());
 
-        // Reduced vanilla leaf litter.
-        PlacementUtils.register(
-                context,
-                REDUCED_LEAF_LITTER_PLACED_FEATURE_KEY,
+        PlacementUtils.register(context, REDUCED_LEAF_LITTER_PLACED_FEATURE_KEY,
                 features.getOrThrow(VANILLA_LEAF_LITTER_FEATURE_KEY),
-                CountPlacement.of(32),
-                InSquarePlacement.spread(),
-                PlacementUtils.HEIGHTMAP_WORLD_SURFACE,
-                BiomeFilter.biome(),
+                CountPlacement.of(32), InSquarePlacement.spread(),
+                PlacementUtils.HEIGHTMAP_WORLD_SURFACE, BiomeFilter.biome(),
                 OffsetPlacement.ofTriangle(7, 3),
-                BlockPredicateFilter.forPredicate(
-                        BlockPredicate.allOf(
-                                BlockPredicate.ONLY_IN_AIR_PREDICATE,
-                                BlockPredicate.matchesBlocks(
-                                        Direction.DOWN,
-                                        Blocks.GRASS_BLOCK
-                                )
-                        )
-                )
-        );
+                BlockPredicateFilter.forPredicate(BlockPredicate.allOf(
+                        BlockPredicate.ONLY_IN_AIR_PREDICATE,
+                        BlockPredicate.matchesBlocks(Direction.DOWN, Blocks.GRASS_BLOCK))));
     }
 
     private static net.minecraft.world.level.levelgen.placement.PlacementModifier
             treeCountPlacement(EcohavenTreeProfiles.TreeSpawn tree) {
-        if (tree.extraChance() == 0.0F) {
-            return CountPlacement.of(tree.baseCount());
-        }
-
-        return PlacementUtils.countExtra(
-                tree.baseCount(),
-                tree.extraChance(),
-                tree.extraCount()
-        );
+        if (tree.extraChance() == 0.0F) return CountPlacement.of(tree.baseCount());
+        return PlacementUtils.countExtra(tree.baseCount(), tree.extraChance(), tree.extraCount());
     }
 }

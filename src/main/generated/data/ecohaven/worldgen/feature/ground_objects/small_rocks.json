@@ -1,0 +1,33 @@
+{
+  "type": "ecohaven:ground_object",
+  "category": "small_rocks",
+  "processors": {
+    "processors": [
+      {
+        "blocks": [
+          "minecraft:air",
+          "minecraft:structure_block"
+        ],
+        "processor_type": "minecraft:block_ignore"
+      }
+    ]
+  },
+  "templates": [
+    {
+      "biome": "",
+      "family": "small_rock",
+      "material": "",
+      "template": "ecohaven:ground_features/small_rocks/small_rock_01",
+      "variant": 1,
+      "weight": 1
+    },
+    {
+      "biome": "",
+      "family": "small_rock",
+      "material": "",
+      "template": "ecohaven:ground_features/small_rocks/small_rock_02",
+      "variant": 2,
+      "weight": 1
+    }
+  ]
+}
