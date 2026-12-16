@@ -6,6 +6,8 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import net.minecraft.core.Registry;
+import net.minecraft.core.registries.BuiltInRegistries;
 
 import com.mojang.serialization.Codec;
 import com.mojang.serialization.MapCodec;
@@ -55,6 +57,14 @@ public record GroundObjectFeature(
     public GroundObjectFeature {
         templates = List.copyOf(templates);
         processors = processors == null ? Optional.empty() : processors;
+    }
+
+    public static void register() {
+        Registry.register(
+                BuiltInRegistries.FEATURE_TYPE,
+                Ecohaven.id("ground_object"),
+                CODEC
+        );
     }
 
     @Override

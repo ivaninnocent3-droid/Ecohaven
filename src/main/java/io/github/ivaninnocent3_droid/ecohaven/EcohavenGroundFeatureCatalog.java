@@ -199,15 +199,18 @@ public final class EcohavenGroundFeatureCatalog {
         return new ParsedName(prefix, "");
     }
 
-    private static String matchingLeadingMaterial(
-            String prefix,
-            Set<String> knownMaterials
-    ) {
+        private static String matchingLeadingMaterial(
+                String prefix,
+                Set<String> knownMaterials
+        ) {
         return knownMaterials.stream()
-                .filter(material -> prefix.startsWith(material + "_"))
+                .filter(material ->
+                        prefix.equals(material)
+                                || prefix.startsWith(material + "_")
+                )
                 .max(Comparator.comparingInt(String::length))
                 .orElse("");
-    }
+        }
 
     private record ParsedName(String family, String material) {}
 }

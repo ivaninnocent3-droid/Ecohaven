@@ -31,6 +31,8 @@ public class Ecohaven implements ModInitializer {
         VegetationFeature.register();
         GroundFeature.register();
         VegetationGrowth.register();
+        GroundFeature.register();
+        GroundObjectFeature.register();
 
         for (EcohavenTreeProfiles.BiomeProfile profile :
                 EcohavenTreeProfiles.profiles()) {
