@@ -22,6 +22,10 @@ public class EcohavenWorldFeatures {
         StructureProcessorList processors = new StructureProcessorList(
                 List.of(BlockIgnoreProcessor.STRUCTURE_AND_AIR)
         );
+        // Trees also extend wide bases down to the ground (or skip the tree).
+        StructureProcessorList treeProcessors = new StructureProcessorList(
+                List.of(BlockIgnoreProcessor.STRUCTURE_AND_AIR, TreeBaseProcessor.INSTANCE)
+        );
 
         Map<String, List<EcohavenTreeTemplateCatalog.TreeTemplate>> treeCatalog =
                 EcohavenTreeTemplateCatalog.discover();
@@ -125,7 +129,7 @@ public class EcohavenWorldFeatures {
                     EcohavenTreeProfiles.featureKey(tree),
                     new TemplateFeature(
                             templates.build(),
-                            java.util.Optional.of(Holder.direct(processors))
+                            java.util.Optional.of(Holder.direct(treeProcessors))
                     )
             );
         }

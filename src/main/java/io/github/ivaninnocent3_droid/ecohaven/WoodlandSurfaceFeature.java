@@ -3,6 +3,10 @@ package io.github.ivaninnocent3_droid.ecohaven;
 import com.mojang.serialization.MapCodec;
 
 import net.minecraft.core.BlockPos;
+import net.minecraft.core.Holder;
+import net.minecraft.resources.Identifier;
+import net.minecraft.tags.TagKey;
+import net.minecraft.world.level.biome.Biome;
 import net.minecraft.core.Registry;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.core.registries.Registries;
@@ -71,62 +75,80 @@ public final class WoodlandSurfaceFeature implements Feature {
         int startX = origin.getX() & ~15;
         int startZ = origin.getZ() & ~15;
 
+        // Pass 1: ground and biome kind per column (0 = not wooded,
+        // 1 = woodland, 2 = forest floor). This feature is in every
+        // overworld biome, so chunks without wooded columns stop here.
+        int[] groundY = new int[256];
+        byte[] kind = new byte[256];
+        boolean anyWooded = false;
+        for (int dx = 0; dx < 16; dx++) {
+            for (int dz = 0; dz < 16; dz++) {
+                int x = startX + dx;
+                int z = startZ + dz;
+                int surfaceY = level.getHeight(Heightmap.Types.OCEAN_FLOOR_WG, x, z) - 1;
+                groundY[dx * 16 + dz] = surfaceY;
+                // Per-column biome check: the feature runs once per chunk
+                // (no origin biome filter), so a chunk straddling a forest
+                // edge converts exactly its woodland columns.
+                Holder<Biome> biome = level.getBiome(new BlockPos(x, surfaceY, z));
+                if (biome.is(FOREST_FLOOR)) {
+                    kind[dx * 16 + dz] = 2;
+                } else if (biome.unwrapKey().map(Ecohaven::isWoodland).orElse(false)) {
+                    kind[dx * 16 + dz] = 1;
+                } else {
+                    continue;
+                }
+                anyWooded = true;
+            }
+        }
+        if (!anyWooded) return false;
+
+        // Pass 2: canopy cover per column (also non-wooded ones: a forest
+        // column next to them still needs them for the clearing test).
+        boolean[] covered = new boolean[256];
+        for (int dx = 0; dx < 16; dx++) {
+            for (int dz = 0; dz < 16; dz++) {
+                covered[dx * 16 + dz] = hasOverheadCover(level,
+                        new BlockPos(startX + dx, groundY[dx * 16 + dz], startZ + dz));
+            }
+        }
+
         boolean changed = false;
-
-        for (int x = startX; x < startX + 16; x++) {
-            for (int z = startZ; z < startZ + 16; z++) {
-
-                int surfaceY = level.getHeight(
-                        Heightmap.Types.OCEAN_FLOOR_WG,
-                        x,
-                        z
-                ) - 1;
-
-                BlockPos groundPos =
-                        new BlockPos(x, surfaceY, z);
-
-                BlockState groundState =
-                        level.getBlockState(groundPos);
+        for (int dx = 0; dx < 16; dx++) {
+            for (int dz = 0; dz < 16; dz++) {
+                int x = startX + dx;
+                int z = startZ + dz;
+                BlockPos groundPos = new BlockPos(x, groundY[dx * 16 + dz], z);
+                BlockState groundState = level.getBlockState(groundPos);
 
                 if (!groundState.is(Blocks.GRASS_BLOCK)
                         && !groundState.is(Blocks.DIRT)) {
                     continue;
                 }
 
-                // Per-column biome check: the feature runs once per chunk
-                // (no origin biome filter), so a chunk straddling a forest
-                // edge converts exactly its woodland columns. Checking only
-                // the origin used to leave straight chunk-aligned lines.
-                var biome = level.getBiome(groundPos).unwrapKey();
-                if (biome.isEmpty() || !Ecohaven.isWoodland(biome.get())) {
+                if (kind[dx * 16 + dz] == 0) {
                     continue;
                 }
+                boolean forest = kind[dx * 16 + dz] == 2;
 
-                boolean covered =
-                        hasOverheadCover(level, groundPos);
+                // Forests: patched everywhere except clearings (no cover
+                // within CLEARING_RADIUS). Other wooded biomes (plains,
+                // meadow, swamp…): patched only under cover.
+                boolean patched = forest
+                        ? !isClearing(covered, dx, dz)
+                        : covered[dx * 16 + dz];
 
                 BlockState replacement;
-
-                if (covered) {
-                    if (random.nextFloat() < PATCHED_GRASS_CHANCE) {
-                        replacement =
-                                patchedGrass.defaultBlockState();
-                    } else {
-                        replacement =
-                                Blocks.DIRT.defaultBlockState();
-                    }
+                if (patched) {
+                    replacement = random.nextFloat() < PATCHED_GRASS_CHANCE
+                            ? patchedGrass.defaultBlockState()
+                            : Blocks.DIRT.defaultBlockState();
                 } else {
-                    replacement =
-                            Blocks.GRASS_BLOCK.defaultBlockState();
+                    replacement = Blocks.GRASS_BLOCK.defaultBlockState();
                 }
 
                 if (!groundState.equals(replacement)) {
-                    level.setBlock(
-                            groundPos,
-                            replacement,
-                            2
-                    );
-
+                    level.setBlock(groundPos, replacement, 2);
                     changed = true;
                 }
             }
@@ -134,6 +156,28 @@ public final class WoodlandSurfaceFeature implements Feature {
 
         return changed;
     }
+
+    /**
+     * A clearing column: no covered column within CLEARING_RADIUS (square).
+     * Only this chunk's columns are looked at: neighbouring chunks may not
+     * have their trees yet, and guessing either way would draw straight
+     * lines along chunk borders. Canopy that grows over later is turned
+     * patched at runtime by Ecology.
+     */
+    private static boolean isClearing(boolean[] covered, int cx, int cz) {
+        for (int dx = Math.max(0, cx - CLEARING_RADIUS); dx <= Math.min(15, cx + CLEARING_RADIUS); dx++) {
+            for (int dz = Math.max(0, cz - CLEARING_RADIUS); dz <= Math.min(15, cz + CLEARING_RADIUS); dz++) {
+                if (covered[dx * 16 + dz]) return false;
+            }
+        }
+        return true;
+    }
+
+    /** Ecology's forest biomes (vanilla forests, taigas, jungles, windswept forest). */
+    public static final TagKey<Biome> FOREST_FLOOR = TagKey.create(Registries.BIOME,
+            Identifier.fromNamespaceAndPath("ecology", "forest_floor"));
+    /** Same radius as Ecology's runtime ForestFloor.CLEARING_RADIUS. */
+    private static final int CLEARING_RADIUS = 3;
 
     private static boolean hasOverheadCover(
             WorldGenLevel level,

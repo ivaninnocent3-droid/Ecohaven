@@ -198,20 +198,30 @@ public final class GroundFeature implements Feature {
         return placeAbove(level, groundPos, mushroom.defaultBlockState());
     }
 
+    /** Soil rolls that actually make a patch (patches are ~5-20 blocks). */
+    private static final int SOIL_PATCH_ONE_IN = 4;
+    private static final int MUD_PATCH_ONE_IN = 2;
+    private static final int CLAY_PATCH_ONE_IN = 3;
+
+    /**
+     * A ragged patch (radius 1-3) of one soil type (coarse dirt, podzol or
+     * rooted dirt), with ~15% of another mixed in. Only a quarter of soil
+     * rolls make a patch, so the total amount stays modest.
+     */
     private static boolean placeSoilPatch(
             WorldGenLevel level, BlockPos groundPos, BlockState ground, RandomSource random
     ) {
-        if (!isSoftSoil(ground)) {
+        if (!isSoftSoil(ground) || random.nextInt(SOIL_PATCH_ONE_IN) != 0) {
             return false;
         }
-        Block replacement = switch (random.nextInt(3)) {
-            case 0 -> Blocks.COARSE_DIRT;
-            case 1 -> Blocks.PODZOL;
-            default -> Blocks.ROOTED_DIRT;
-        };
-        return level.setBlock(groundPos, replacement.defaultBlockState(), 2);
+        Block[] soils = {Blocks.COARSE_DIRT, Blocks.PODZOL, Blocks.ROOTED_DIRT};
+        Block main = soils[random.nextInt(soils.length)];
+        Block accent = soils[random.nextInt(soils.length)];
+        return placePatch(level, groundPos, 1 + random.nextInt(3), random,
+                () -> random.nextFloat() < 0.85F ? main : accent, false);
     }
 
+    /** A small patch (radius 1-2) of mud or clay next to water. */
     private static boolean placeWetSoil(
             WorldGenLevel level, BlockPos groundPos, BlockState ground,
             Block replacement, RandomSource random
@@ -221,10 +231,37 @@ public final class GroundFeature implements Feature {
             return false;
         }
         // Clay is less common than mud, even in wet biomes.
-        if (replacement == Blocks.CLAY && random.nextInt(3) != 0) {
+        int oneIn = replacement == Blocks.CLAY ? CLAY_PATCH_ONE_IN : MUD_PATCH_ONE_IN;
+        if (random.nextInt(oneIn) != 0) {
             return false;
         }
-        return level.setBlock(groundPos, replacement.defaultBlockState(), 2);
+        return placePatch(level, groundPos, 1 + random.nextInt(2), random, () -> replacement, true);
+    }
+
+    /**
+     * Replaces soft soil in a ragged disc around center (terrain surface,
+     * within one block of the centre's height). Wet patches only take
+     * cells that are themselves near water, so mud hugs the shore.
+     */
+    private static boolean placePatch(WorldGenLevel level, BlockPos center, int radius,
+            RandomSource random, java.util.function.Supplier<Block> block, boolean nearWaterOnly) {
+        boolean changed = false;
+        BlockPos.MutableBlockPos pos = new BlockPos.MutableBlockPos();
+        for (int dx = -radius; dx <= radius; dx++) {
+            for (int dz = -radius; dz <= radius; dz++) {
+                float edge = radius + 0.5F - random.nextFloat();
+                if (dx * dx + dz * dz > edge * edge) continue;
+                int x = center.getX() + dx;
+                int z = center.getZ() + dz;
+                pos.set(x, level.getHeight(Heightmap.Types.OCEAN_FLOOR_WG, x, z) - 1, z);
+                if (Math.abs(pos.getY() - center.getY()) > 1) continue;
+                if (!isSoftSoil(level.getBlockState(pos))) continue;
+                if (nearWaterOnly && !hasNearbyWater(level, pos)) continue;
+                level.setBlock(pos, block.get().defaultBlockState(), 2);
+                changed = true;
+            }
+        }
+        return changed;
     }
 
     private static boolean placeOrchid(WorldGenLevel level, BlockPos groundPos) {

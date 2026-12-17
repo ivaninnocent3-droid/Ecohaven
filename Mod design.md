@@ -887,33 +887,33 @@ Ecology adds one custom block: `ecology:patched_grass`.
 
 It is based on the properties of vanilla grass, but its behaviour is different.
 
-`PatchedGrassBlock`:
+**Light** ([`GrassLight.java`](https://github.com/ivaninnocent3-droid/Ecology/blob/main/src/main/java/com/innspectre/ecology/block/GrassLight.java)). Grass and patched grass judge light from the **stored** sky and block light above them, read above a snow layer if one lies on the grass. These values don't depend on the time of day, so night changes nothing. The usual `getMaxLocalRawBrightness` includes sky darkening and would have made all open grass look dark every night.
 
-- Does not spread.
-    
-- Requires sufficient light to recover.
-    
-- Has a 1-in-48 chance to turn back into ordinary grass whenever it receives a random tick.
-    
+|Exposure|Meaning|
+|---|---|
+|Open|Full skylight (15): nothing above but plants, glass and the like. Leaves dim skylight by 1, so a canopy already counts as shade|
+|Shaded|Less than full skylight, but light of at least 4 (sky or block): canopy, overhangs, roofs|
+|Dark|Light below 4: a solid block on top, caves|
 
-The `SpreadingSnowyBlockMixin` changes the random-tick behaviour of ordinary grass blocks.
+**Grass** (`SpreadingSnowyBlockMixin`, which replaces vanilla's random tick entirely):
 
-Instead of letting vanilla grass spread normally, Ecology:
+- Open: stays grass. On a forest floor outside a clearing it turns patched (1 in 48 per random tick).
+- Shaded: turns patched (1 in 48).
+- Dark: turns patched faster (1 in 16), and patched grass then dies back to dirt.
+- Spreading (1 in 16, unless dark): up to four nearby dirt blocks that are dry with air above. Open dirt becomes grass (forest floor outside a clearing: patched), shaded dirt becomes patched, and dark dirt is never colonised.
 
-- Never decays grass into dirt. Vanilla's darkness decay is cancelled even when the grass is too dark to spread.
-    
-- Only spreads from grass with a light level of at least 4 above it, and only on a 1-in-16 roll.
-    
-- Tries four nearby dirt positions. Each must be dry and have a light level of at least 6 above it, which stops spread into caves.
-    
-- Only colonises a target that is shaded (cannot see the sky), or open dirt within six blocks of shade. The shade check uses eight random samples rather than scanning the whole area.
-    
-- Converts successfully targeted dirt into patched grass.
-    
-- Cancels the vanilla random-tick implementation after handling the tick itself.
-    
+**Patched grass** (`PatchedGrassBlock`):
 
-This produces a recovery cycle in which ordinary grass spreads as a temporary, non-spreading grass state, which later recovers into ordinary grass. Spread is aimed at woodland: shaded dirt and small clearings beside shade are colonised, while dirt in fully open ground is left for other systems.
+- Open: recovers into grass (1 in 48), except on a forest floor outside a clearing.
+- Shaded: stays patched.
+- Dark: dies back to dirt (1 in 16).
+- Spreads onto one nearby non-dark dirt block (1 in 16). Dug or trampled ground regrows, even deep in a forest.
+
+A random tick reaches a given block about once every 68 seconds at the default tick speed. Shade takes about an hour on average to turn grass patched; darkness takes about 20 minutes to turn it patched, then about 20 more to make it dirt.
+
+**Forest floors** ([`ForestFloor.java`](https://github.com/ivaninnocent3-droid/Ecology/blob/main/src/main/java/com/innspectre/ecology/block/ForestFloor.java)). Forest biomes are the biome tag `ecology:forest_floor`: `#minecraft:is_forest`, `#minecraft:is_taiga`, `#minecraft:is_jungle` and windswept forest. Datapacks can add modded forests. Ecohaven generates their floors as patched grass (3.6), and the rules above keep them so. A **clearing** has no leaves over the column or over 8 columns 3 blocks away. Leaves are detected by comparing the `MOTION_BLOCKING` and `MOTION_BLOCKING_NO_LEAVES` heightmaps. Columns in unloaded chunks count as covered, so the check never loads chunks.
+
+This produces a cycle: grass in shade becomes patched grass, patched grass in the open recovers into grass (except on forest floors outside clearings), and ground left in darkness ends as dirt.
 
 The custom block is registered with a block item and added to the Building Blocks creative tab.
 
@@ -1083,9 +1083,9 @@ Instead, it modifies the generation settings of selected existing biomes. There 
 |---|---|---|---|
 |`tree_profile/<id>`|`REPLACEMENTS`|Each biome with a tree profile|Removes the vanilla tree placed feature and adds Ecohaven trees|
 |`decoration/<biome>`|`POST_PROCESSING`|Tree-profile biomes, dark forest, old-growth birch forest, every vegetation-profile biome and every ground-detail biome|Adds, in order: the woodland surface (wooded biomes), the ground objects (3.14), the ground details (3.15), the vegetation feature, and reduced leaf litter (forest and dappled forest)|
-|`ground_objects/overworld`|`POST_PROCESSING`|Every other overworld biome|Adds the ground objects, ground details and vegetation, in the same order|
+|`ground_objects/overworld`|`POST_PROCESSING`|Every other overworld biome|Adds the woodland surface, ground objects, ground details and vegetation, in the same order|
 
-Ground details and vegetation are attached to every overworld biome. They look up the profile per column and do nothing where a biome has none. A datapack profile for any biome, including a modded one, therefore takes effect in new chunks without code changes.
+The woodland surface, ground details and vegetation are attached to every overworld biome. They look up the profile per column and do nothing where a biome has none. A datapack profile for any biome, including a modded one, therefore takes effect in new chunks without code changes.
 
 Everything except the trees runs in `POST_PROCESSING`, so it is appended after the trees: Ecohaven's are added during `REPLACEMENTS`, and vanilla trees are already in the list. The woodland surface, ground details and vegetation all measure the canopy above the ground, so the trees must already be placed. Running after the trees also stops tree templates overwriting logs and rocks.
 
@@ -1289,6 +1289,8 @@ The air check stops trees from generating underwater, while still allowing trees
 
 Profiles listed in `EcohavenTreeProfiles.SNOW_GROUND_PROFILES` (currently only grove) copy vanilla's `spruce_on_snow`. An environment scan first climbs up to 8 blocks out of powder snow. The ground check then also accepts a snow block or powder snow below the origin. Without this, the sapling check rejected most grove placements, because the grove surface is mostly snow when trees generate.
 
+**Wide bases.** Tree templates also run `TreeBaseProcessor`, after the air-ignore processor. Every log in the template's bottom layer must stand on solid ground (a sturdy top face that isn't leaves). A base log over a dip is extended straight down, as an upright log of the same wood, by at most 2 blocks through air, plants or snow layers. If any base log would need more, or would hang over water, leaves or another obstacle, the whole tree is skipped. Wide-based trees therefore sit flush with the ground, and only generate where it suits them.
+
 This separates the tree shape from its placement rules, which makes it easier to tune the same family of trees differently in different biomes.
 
 ### **3.6 Woodland surface generation**
@@ -1305,7 +1307,7 @@ Identifier.fromNamespaceAndPath("ecology", "patched_grass");
 
 It expects Ecology to have registered the custom block.
 
-The feature then processes the 16 × 16 columns of the chunk. It has no origin biome filter. Each column checks its own biome against the woodland set (`Ecohaven.isWoodland`: tree-profile biomes plus dark forest and old-growth birch forest). A chunk straddling a forest edge therefore converts exactly its woodland columns. Checking only one random origin per chunk left straight, chunk-aligned lines along forest edges.
+The feature is added to every overworld biome and processes the 16 × 16 columns of the chunk. It has no origin biome filter. Each column checks its own biome. Forest-floor biomes are those in the `ecology:forest_floor` tag (2.12). Woodland biomes are those in `Ecohaven.isWoodland`: tree-profile biomes plus dark forest and old-growth birch forest, which covers wooded plains, meadow, swamp and so on. Any other column is skipped, and a chunk with no wooded columns stops before scanning cover. A chunk straddling a forest edge therefore converts exactly its wooded columns. Checking only one random origin per chunk left straight, chunk-aligned lines along forest edges.
 
 For each column:
 
@@ -1322,19 +1324,20 @@ For each column:
 
 The replacement rules are:
 
-|Conditions|Result|
-|---|---|
-|Under overhead cover|90% patched grass|
-|Under overhead cover|10% dirt|
-|No overhead cover|Ordinary grass (uncovered dirt is also turned into grass)|
+|Biome|Conditions|Result|
+|---|---|---|
+|Forest floor|Not in a clearing|90% patched grass, 10% dirt|
+|Forest floor|Clearing: no covered column within 3 blocks|Ordinary grass|
+|Other woodland|Under overhead cover|90% patched grass, 10% dirt|
+|Other woodland|No overhead cover|Ordinary grass (uncovered dirt is also turned into grass)|
 
-This gives forest floors a different ground appearance from exposed grassy areas.
+The clearing test only looks at this chunk's columns. Neighbouring chunks may not have their trees yet, and guessing either way would draw straight lines along chunk borders. Canopy that later overhangs from a neighbour is turned patched at runtime by Ecology (2.12).
 
-The feature runs in every tree-profile biome and in dark forest and old-growth birch forest.
+Forests therefore have no ordinary grass except in clearings, while wooded plains and meadows only get patched grass under their trees.
 
 Vegetation can grow on patched grass. Grasses and ferns grow there at the normal rate, while flowers are thinned by each biome's `patchedGrassFlowerChance` (see 3.9).
 
-It also connects woodland ground generation to Ecology's grass recovery system: the patched grass can eventually recover into ordinary grass.
+It also connects woodland ground generation to Ecology's grass recovery system. Patched grass outside forests can recover into ordinary grass, while forest floors stay patched except in clearings.
 
 If Ecology's block is missing, the feature logs an error and does not attempt to place it.
 
@@ -1711,6 +1714,8 @@ Each category also has a **material kind**, which decides how its templates are 
 |`nests`|none|28|forests, dark forest, old-growth birch, taigas, jungles, swamp|none yet (user-designed)|
 |`termite_mounds`|none|10|savannas, badlands (all three)|none yet (user-designed)|
 
+**No overlaps.** Before placing, the template's box, plus one block around it and the ground layer below, is checked for blocks that only objects or trees contain: logs, slabs, stairs, walls, fences, buttons, cobblestone, mossy cobblestone and shelf mushrooms. If any are found, the attempt is skipped. Natural terrain, plants and leaves don't count, so rocks can still lean on slopes and sit under canopies.
+
 A category with no templates is a safe no-op. Drop NBTs into its folder and rerun `runDatagen`. The cairn and wall templates use the cobblestone family, so they take the local stone set and moss like rocks do.
 
 Every category is added to every overworld biome, after the trees (3.1). Placement uses a rarity filter, random in-chunk spread, the `MOTION_BLOCKING_NO_LEAVES` heightmap and a biome filter. That heightmap looks through leaves. The live ocean-floor heightmap would put the origin on top of the canopy, now that objects run after the trees, so nothing could spawn under a tree. The origin must be air, and the block below must be natural ground. That means anything in the `minecraft:dirt` tag (grass, dirt, coarse dirt, podzol, mycelium, moss, rooted dirt, mud and Ecology's patched grass), the `minecraft:sand` and `minecraft:terracotta` tags (deserts, beaches, badlands), or stone and its common variants, gravel, snow block, sandstone, red sandstone, basalt or blackstone. Sand was added so desert and badlands objects can spawn, which also lets sandy rocks appear in deserts and rocks appear on beaches.
@@ -1838,9 +1843,9 @@ Ground details are single-block touches on the forest floor and in wetlands. The
 |---|---|---|
 |Moss|Moss carpet, or occasionally converts grass/dirt to a moss block|Needs some shade or moisture. Moss blocks need more of either|
 |Mushroom|Brown or red mushroom|Needs shade ≥ 0.35 or moisture ≥ 0.30|
-|Soil|Converts grass/dirt to coarse dirt, podzol or rooted dirt|—|
-|Mud|Converts grass/dirt to mud|Water within about two blocks|
-|Clay|Converts grass/dirt to clay|Water nearby. Two-thirds of clay rolls are rejected, so clay is rarer than mud|
+|Soil|A ragged patch (radius 1–3) of one of coarse dirt, podzol or rooted dirt, with about 15% of another mixed in|1 in 4 soil rolls makes a patch|
+|Mud|A patch (radius 1–2) of mud; only cells that are themselves near water|Water within about two blocks; 1 in 2 rolls|
+|Clay|A patch (radius 1–2) of clay, same rules|Water nearby; 1 in 3 rolls, so clay is rarer than mud|
 |Orchid|Blue orchid|Must be able to survive|
 |Moss clearing|A ragged patch (radius 2–4) of moss blocks, 35% with moss carpet on top|Shade ≥ 0.6 at the centre. Converts soft soil, podzol and coarse dirt within 2 blocks of the centre's height|
 |Thicket|3–7 bushes within 2 blocks. Cold biomes (base temperature < 0.4): 65% sweet berry bushes (age 1–3), the rest bushes. Elsewhere: bush 55%, sweet berries 20%, firefly bush 12% (only near water), rose bush 8%, otherwise bush|A forest edge: shade ≤ 0.25 at the centre, and at least 2 of 8 samples 5 blocks away with shade ≥ 0.5|

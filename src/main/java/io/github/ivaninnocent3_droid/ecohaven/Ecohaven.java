@@ -89,6 +89,7 @@ public class Ecohaven implements ModInitializer {
         GroundFeature.register();
         GroundObjectFeature.register();
         GroundMaterialProcessor.register();
+        TreeBaseProcessor.register();
 
         registerTreeReplacements();
         registerDecoration();
@@ -172,7 +173,6 @@ public class Ecohaven implements ModInitializer {
         all.addAll(details);
 
         for (ResourceKey<Biome> biome : all) {
-            boolean addSurface = woodland.contains(biome);
             boolean addLitter = litter.contains(biome);
 
             BiomeModifications.create(id("decoration/" + biome.identifier().getPath()))
@@ -180,13 +180,7 @@ public class Ecohaven implements ModInitializer {
                             BiomeSelectors.includeByKey(biome),
                             context -> {
                         var generation = context.getGenerationSettings();
-                        if (addSurface) {
-                            generation.addFeature(
-                                    GenerationStep.Decoration.VEGETAL_DECORATION,
-                                    WoodlandSurfaceFeature.PLACED_FEATURE_KEY
-                            );
-                        }
-                        addGroundObjectsDetailsAndVegetation(generation);
+                        addSurfaceObjectsDetailsAndVegetation(generation);
                         if (addLitter) {
                             generation.addFeature(
                                     GenerationStep.Decoration.VEGETAL_DECORATION,
@@ -204,13 +198,19 @@ public class Ecohaven implements ModInitializer {
                 .add(ModificationPhase.POST_PROCESSING,
                         BiomeSelectors.foundInOverworld()
                                 .and(context -> !all.contains(context.getBiomeKey())),
-                        context -> addGroundObjectsDetailsAndVegetation(context.getGenerationSettings()));
+                        context -> addSurfaceObjectsDetailsAndVegetation(context.getGenerationSettings()));
     }
 
-    /** Steps 2-4 of the decoration order, shared by both modifications. */
-    private static void addGroundObjectsDetailsAndVegetation(
+    /**
+     * Steps 1-4 of the decoration order, shared by both modifications. The
+     * woodland surface is in every overworld biome too: it decides per
+     * column (forest-floor tag, or a woodland biome) and skips the rest, so
+     * forests added to the ecology:forest_floor tag by a datapack work.
+     */
+    private static void addSurfaceObjectsDetailsAndVegetation(
             net.fabricmc.fabric.api.biome.v1.BiomeModificationContext.GenerationSettingsContext generation
     ) {
+        generation.addFeature(GenerationStep.Decoration.VEGETAL_DECORATION, WoodlandSurfaceFeature.PLACED_FEATURE_KEY);
         for (EcohavenGroundFeatureProfiles.Category category :
                 EcohavenGroundFeatureProfiles.categories()) {
             generation.addFeature(

@@ -18,7 +18,11 @@ import net.minecraft.core.Registry;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.resources.Identifier;
 import net.minecraft.resources.ResourceKey;
+import net.minecraft.tags.BlockTags;
 import net.minecraft.tags.FluidTags;
+import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.level.levelgen.structure.BoundingBox;
 import net.minecraft.util.RandomSource;
 import net.minecraft.world.level.WorldGenLevel;
 import net.minecraft.world.level.biome.Biome;
@@ -90,6 +94,10 @@ public record GroundObjectFeature(
         StructurePlaceSettings settings = new StructurePlaceSettings()
                 .setRotation(rotation).setRandom(random);
 
+        // Never on top of / into another object or a tree trunk.
+        BoundingBox box = template.getBoundingBox(settings, position);
+        if (overlapsObject(level, box)) return false;
+
         if (processors.isPresent()) {
             for (StructureProcessor processor : processors.get().value().list()) {
                 settings.addProcessor(processor);
@@ -119,7 +127,7 @@ public record GroundObjectFeature(
         // mushrooms on them, mushrooms beside them (see FallenLogDecay).
         if (category.equals("fallen_logs") || category.equals("stumps")) {
             FallenLogDecay.decorate(level, random, biomeHolder,
-                    template.getBoundingBox(settings, position),
+                    box,
                     EcohavenRockMaterialProfiles.profileFor(biome).humidity(),
                     waterProximity(level, origin),
                     chunkGenerator.getSeaLevel());
@@ -128,13 +136,13 @@ public record GroundObjectFeature(
         if (selection.stoneSet() != null) {
             switch (category) {
                 case "boulders" -> RockSurroundings.scatterAround(level, random,
-                        template.getBoundingBox(settings, position), 2,
+                        box, 2,
                         selection.stoneSet(), waterProximity(level, origin));
                 case "large_rocks" -> RockSurroundings.scatterAround(level, random,
-                        template.getBoundingBox(settings, position), 1,
+                        box, 1,
                         selection.stoneSet(), waterProximity(level, origin));
                 case "small_rocks" -> RockSurroundings.pebbles(level, random,
-                        template.getBoundingBox(settings, position), selection.stoneSet());
+                        box, selection.stoneSet());
                 default -> { }
             }
         }
@@ -151,6 +159,29 @@ public record GroundObjectFeature(
 
     private EcohavenGroundFeatureProfiles.MaterialKind kind() {
         return categoryInfo().material();
+    }
+
+    /**
+     * Whether the template's box (+1 block around, and the ground layer
+     * below) already holds blocks of another ground object or a tree:
+     * logs, slabs, stairs, walls, fences, cobblestone, buttons, shelf
+     * mushrooms. Natural terrain, plants and leaves don't count, so rocks
+     * may still sit against slopes and under canopies.
+     */
+    private static boolean overlapsObject(WorldGenLevel level, BoundingBox box) {
+        for (BlockPos pos : BlockPos.betweenClosed(
+                box.minX() - 1, box.minY() - 1, box.minZ() - 1,
+                box.maxX() + 1, box.maxY(), box.maxZ() + 1)) {
+            BlockState state = level.getBlockState(pos);
+            if (state.isAir()) continue;
+            if (state.is(BlockTags.LOGS) || state.is(BlockTags.SLABS) || state.is(BlockTags.STAIRS)
+                    || state.is(BlockTags.WALLS) || state.is(BlockTags.FENCES)
+                    || state.is(BlockTags.BUTTONS) || state.is(Blocks.COBBLESTONE)
+                    || state.is(Blocks.MOSSY_COBBLESTONE) || state.is(Blocks.SHELF_MUSHROOM)) {
+                return true;
+            }
+        }
+        return false;
     }
 
     /** How far around a rock to look for water when deciding on moss. */

@@ -12,6 +12,7 @@ public class EcohavenDataGenerator implements DataGeneratorEntrypoint {
         // These custom types must be available in the independent datagen JVM.
         GroundObjectFeature.register();
         GroundMaterialProcessor.register();
+        TreeBaseProcessor.register();
         FabricDataGenerator.Pack pack = fabricDataGenerator.createPack();
         pack.addProvider(EcohavenWorldgenProvider::new);
     }

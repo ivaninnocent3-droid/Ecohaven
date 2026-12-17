@@ -8,6 +8,9 @@
           "minecraft:structure_block"
         ],
         "processor_type": "minecraft:block_ignore"
+      },
+      {
+        "processor_type": "ecohaven:tree_base"
       }
     ]
   },
