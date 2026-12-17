@@ -82,6 +82,7 @@ public class Ecohaven implements ModInitializer {
         }
 
         EcohavenData.register();
+        GalleryCommand.register(); // dev only: /ecohaven gallery
 
         WoodlandSurfaceFeature.register();
         VegetationFeature.register();

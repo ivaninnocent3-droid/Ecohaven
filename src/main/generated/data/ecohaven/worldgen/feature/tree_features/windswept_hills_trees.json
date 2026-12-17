@@ -17,123 +17,81 @@
   "templates": [
     {
       "data": {
-        "id": "ecohaven:trees/spruce_01"
-      },
-      "weight": 40
-    },
-    {
-      "data": {
         "id": "ecohaven:trees/spruce_small_01"
       },
-      "weight": 10
-    },
-    {
-      "data": {
-        "id": "ecohaven:trees/spruce_02"
-      },
-      "weight": 40
+      "weight": 21
     },
     {
       "data": {
         "id": "ecohaven:trees/spruce_small_02"
       },
-      "weight": 10
-    },
-    {
-      "data": {
-        "id": "ecohaven:trees/spruce_03"
-      },
-      "weight": 40
+      "weight": 21
     },
     {
       "data": {
         "id": "ecohaven:trees/spruce_small_03"
       },
-      "weight": 10
+      "weight": 21
     },
     {
       "data": {
         "id": "ecohaven:trees/spruce_small_04"
       },
-      "weight": 10
+      "weight": 21
     },
     {
       "data": {
         "id": "ecohaven:trees/oak_01"
       },
-      "weight": 12
-    },
-    {
-      "data": {
-        "id": "ecohaven:trees/oak_large_01"
-      },
-      "weight": 2
+      "weight": 8
     },
     {
       "data": {
         "id": "ecohaven:trees/oak_small_01"
       },
-      "weight": 3
+      "weight": 2
     },
     {
       "data": {
         "id": "ecohaven:trees/oak_02"
       },
-      "weight": 12
-    },
-    {
-      "data": {
-        "id": "ecohaven:trees/oak_large_02"
-      },
-      "weight": 2
+      "weight": 8
     },
     {
       "data": {
         "id": "ecohaven:trees/oak_small_02"
       },
-      "weight": 3
+      "weight": 2
     },
     {
       "data": {
         "id": "ecohaven:trees/oak_03"
       },
-      "weight": 12
-    },
-    {
-      "data": {
-        "id": "ecohaven:trees/oak_large_03"
-      },
-      "weight": 2
+      "weight": 8
     },
     {
       "data": {
         "id": "ecohaven:trees/oak_small_03"
       },
-      "weight": 3
+      "weight": 2
     },
     {
       "data": {
         "id": "ecohaven:trees/oak_04"
       },
-      "weight": 12
-    },
-    {
-      "data": {
-        "id": "ecohaven:trees/oak_large_04"
-      },
-      "weight": 2
+      "weight": 8
     },
     {
       "data": {
         "id": "ecohaven:trees/oak_small_04"
       },
-      "weight": 3
+      "weight": 2
     },
     {
       "data": {
-        "id": "ecohaven:trees/oak_05"
+        "id": "ecohaven:trees/oak_small_05"
       },
-      "weight": 12
+      "weight": 2
     }
   ]
 }

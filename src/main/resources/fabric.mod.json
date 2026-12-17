@@ -28,6 +28,6 @@
     "minecraft": "~26.3",
     "java": ">=25",
     "fabric-api": "*",
-    "ecology": "*"
+    "ecology": ">=1.0.0"
   }
 }

@@ -1221,9 +1221,11 @@ The templates currently in the repository are:
 
 |Family|Normal|Small|Large|Giant/mega|
 |---|---|---|---|---|
-|Oak|5|4|4|0|
-|Birch|1|4|0|0|
-|Spruce|3|4|0|0|
+|Oak|4|5|0|0|
+|Birch|0|2|0|0|
+|Spruce|0|4|0|0|
+
+The oak normals are the former large designs, and the oak smalls are the former normal designs.
 
 During data generation, `EcohavenTreeTemplateCatalog`:
 
@@ -2119,28 +2121,25 @@ Ecohaven also excludes `.cache` files from resource processing. That is importan
 
 `processResources` expands `${version}` in `fabric.mod.json` from the Gradle project version.
 
+### **Editing structures in-game**
+
+`GalleryCommand` adds `/ecohaven gallery` in development runs only, for operators. In a creative superflat world it lays out every `ecohaven:` structure template in a grid at the player's feet. There is one row per folder (trees, each ground-object category, each biome subfolder), and templates are placed raw: no rotation, recolouring or processors. Each template gets a SAVE-mode structure block one block before its corner, already set to the template's name and size, so a design can be edited in place and re-saved with one click. Each ground-object category row ends with an empty 5×5×5 slot pre-named with the next free variant, for new designs.
+
+Structure blocks save into the world (`run/saves/<world>/generated/ecohaven/structure/`), and in that world those copies take priority over the mod's templates. `gradlew syncStructures -Pworld="<world folder>"` copies them back into `src/main/resources/data/ecohaven/structure/`. Run `runDatagen` afterwards if any template is new.
+
 ### **Dependency between the projects**
 
-Ecohaven's Gradle build currently uses a local Ecology JAR:
+Ecohaven depends on Ecology by Maven coordinates:
 
 ```
-implementation files("../Ecology/build/libs/ecology-1.0.0.jar")
+implementation "com.innspectre.ecology:ecology:${ecology_version}"   // gradle.properties: ecology_version=1.0.0
 ```
 
-Its `fabric.mod.json` also declares:
+Until Ecology is released, it comes from the local Maven repository (`~/.m2`). In `../Ecology`, run `gradlew publishToMavenLocal` (also after every Ecology change that Ecohaven needs), then build Ecohaven. Ecohaven's `mavenLocal()` is restricted to Ecology's group, so nothing else is taken from `~/.m2`. The Modrinth Maven repository is already declared, restricted to `maven.modrinth`. Once Ecology is on Modrinth, the dependency becomes `maven.modrinth:<project slug>:<version>`, and the local step is only needed while changing both mods together.
 
-```
-"ecology": "*"
-```
+CI checks out Ecology's `main` next to Ecohaven, runs `build publishToMavenLocal` there, then builds Ecohaven. If Ecology's version on `main` doesn't match `ecology_version`, the Ecohaven build fails with "Could not find com.innspectre.ecology:ecology".
 
-So there are two related requirements:
-
-- Ecology must be available to Ecohaven during development/building.
-    
-- Ecology must be installed at runtime when a player uses Ecohaven.
-    
-
-The practical build order is therefore to build Ecology first, then build Ecohaven.
+`fabric.mod.json` declares `"ecology": ">=1.0.0"`, so Ecology must also be installed when a player uses Ecohaven. When Ecohaven starts needing something new from Ecology, bump Ecology's version, publish it, and raise both `ecology_version` and this range.
 
 ## **7. What is implemented versus what is still planned?**
 

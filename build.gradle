@@ -4,11 +4,24 @@ plugins {
 }
 
 repositories {
-	// Add repositories to retrieve artifacts from in here.
-	// You should only use this when depending on other mods because
-	// Loom adds the essential maven repositories to download Minecraft and libraries from automatically.
-	// See https://docs.gradle.org/current/userguide/declaring_repositories.html
-	// for more information about repositories.
+	// Ecology during development: published from ../Ecology with
+	// 'gradlew publishToMavenLocal'. Restricted to Ecology's group so
+	// nothing else is ever picked up from ~/.m2.
+	exclusiveContent {
+		forRepository { mavenLocal() }
+		filter { includeGroup "com.innspectre.ecology" }
+	}
+	// Modrinth Maven, for when Ecology is released there
+	// (dependency becomes "maven.modrinth:<slug>:<version>").
+	exclusiveContent {
+		forRepository {
+			maven {
+				name = "Modrinth"
+				url = "https://api.modrinth.com/maven"
+			}
+		}
+		filter { includeGroup "maven.modrinth" }
+	}
 }
 
 fabricApi {
@@ -26,8 +39,9 @@ dependencies {
 	// Fabric API. This is technically optional, but you probably want it anyway.
 	implementation "net.fabricmc.fabric-api:fabric-api:${project.fabric_api_version}"
 
-    // Local development dependency on Ecology
-    implementation files("../Ecology/build/libs/ecology-1.0.0.jar")
+	// Ecology (version in gradle.properties). Publish it locally first:
+	// in ../Ecology run 'gradlew publishToMavenLocal'.
+	implementation "com.innspectre.ecology:ecology:${project.ecology_version}"
 }
 processResources {
     exclude '.cache/**'
@@ -78,4 +92,22 @@ publishing {
 		// The repositories here will be used for publishing your artifact, not for
 		// retrieving dependencies.
 	}
+}
+
+// Copies structures re-saved with structure blocks in a dev world (e.g. the
+// /ecohaven gallery grid) back into the sources:
+//   gradlew syncStructures -Pworld="My Gallery World"
+// Structure blocks save to run/saves/<world>/generated/ecohaven/structure/.
+// Rerun runDatagen afterwards if any file is NEW (changed contents of an
+// existing template need no datagen).
+def structureWorld = project.findProperty('world') ?: 'Gallery'
+def savedStructures = file("run/saves/${structureWorld}/generated/ecohaven/structure")
+tasks.register('syncStructures', Copy) {
+	group = 'ecohaven'
+	description = 'Copies structure-block saves from a run/ world into src/main/resources.'
+	from(savedStructures)
+	into('src/main/resources/data/ecohaven/structure')
+	include '**/*.nbt'
+	// "syncStructures NO-SOURCE" = nothing saved in that world, or a wrong -Pworld name
+	// (it is the folder name under run/saves/).
 }

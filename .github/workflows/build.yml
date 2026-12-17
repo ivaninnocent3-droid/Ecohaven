@@ -3,12 +3,14 @@
 # certain platforms or Java versions, and provides a first line of defence
 # against bad commits.
 #
-# Ecohaven compiles against Ecology through a local jar
-# (build.gradle: files("../Ecology/build/libs/ecology-1.0.0.jar")), so both
-# repositories are checked out side by side, as on a development machine:
+# Ecohaven depends on com.innspectre.ecology:ecology:<ecology_version>
+# (gradle.properties), read from the local Maven repository until Ecology is
+# released on Modrinth. So Ecology's main branch is checked out next to it,
+# published to this runner's ~/.m2 with publishToMavenLocal, then Ecohaven is
+# built. If Ecology's version on main differs from ecology_version, the
+# Ecohaven build fails with "Could not find com.innspectre.ecology:ecology".
 #   $GITHUB_WORKSPACE/Ecohaven
 #   $GITHUB_WORKSPACE/Ecology
-# and Ecology is built first. Ecology's main branch is used.
 
 name: build
 on: [pull_request, push]
@@ -36,9 +38,9 @@ jobs:
           distribution: 'microsoft'
       - name: make gradle wrappers executable
         run: chmod +x Ecohaven/gradlew Ecology/gradlew
-      - name: build ecology
+      - name: build and publish ecology locally
         working-directory: Ecology
-        run: ./gradlew build
+        run: ./gradlew build publishToMavenLocal
       - name: build ecohaven
         working-directory: Ecohaven
         run: ./gradlew build

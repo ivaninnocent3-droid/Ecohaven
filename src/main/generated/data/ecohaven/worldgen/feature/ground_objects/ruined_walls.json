@@ -36,6 +36,14 @@
       "template": "ecohaven:ground_features/ruined_walls/ruined_wall_03",
       "variant": 3,
       "weight": 1
+    },
+    {
+      "biome": "",
+      "family": "ruined_wall",
+      "material": "",
+      "template": "ecohaven:ground_features/ruined_walls/ruined_wall_04",
+      "variant": 4,
+      "weight": 1
     }
   ]
 }

@@ -19,109 +19,67 @@
       "data": {
         "id": "ecohaven:trees/oak_01"
       },
-      "weight": 36
-    },
-    {
-      "data": {
-        "id": "ecohaven:trees/oak_large_01"
-      },
-      "weight": 6
+      "weight": 8
     },
     {
       "data": {
         "id": "ecohaven:trees/oak_small_01"
       },
-      "weight": 9
+      "weight": 2
     },
     {
       "data": {
         "id": "ecohaven:trees/oak_02"
       },
-      "weight": 36
-    },
-    {
-      "data": {
-        "id": "ecohaven:trees/oak_large_02"
-      },
-      "weight": 6
+      "weight": 8
     },
     {
       "data": {
         "id": "ecohaven:trees/oak_small_02"
       },
-      "weight": 9
+      "weight": 2
     },
     {
       "data": {
         "id": "ecohaven:trees/oak_03"
       },
-      "weight": 36
-    },
-    {
-      "data": {
-        "id": "ecohaven:trees/oak_large_03"
-      },
-      "weight": 6
+      "weight": 8
     },
     {
       "data": {
         "id": "ecohaven:trees/oak_small_03"
       },
-      "weight": 9
+      "weight": 2
     },
     {
       "data": {
         "id": "ecohaven:trees/oak_04"
       },
-      "weight": 36
-    },
-    {
-      "data": {
-        "id": "ecohaven:trees/oak_large_04"
-      },
-      "weight": 6
+      "weight": 8
     },
     {
       "data": {
         "id": "ecohaven:trees/oak_small_04"
       },
-      "weight": 9
+      "weight": 2
     },
     {
       "data": {
-        "id": "ecohaven:trees/oak_05"
+        "id": "ecohaven:trees/oak_small_05"
       },
-      "weight": 36
-    },
-    {
-      "data": {
-        "id": "ecohaven:trees/birch_01"
-      },
-      "weight": 40
-    },
-    {
-      "data": {
-        "id": "ecohaven:trees/birch_small_01"
-      },
-      "weight": 10
+      "weight": 2
     },
     {
       "data": {
         "id": "ecohaven:trees/birch_small_02"
       },
-      "weight": 10
+      "weight": 7
     },
     {
       "data": {
         "id": "ecohaven:trees/birch_small_03"
       },
-      "weight": 10
-    },
-    {
-      "data": {
-        "id": "ecohaven:trees/birch_small_04"
-      },
-      "weight": 10
+      "weight": 7
     }
   ]
 }
