@@ -1,5 +1,13 @@
 package io.github.ivaninnocent3_droid.ecohaven;
 
+import com.mojang.serialization.codecs.RecordCodecBuilder;
+
+import com.mojang.serialization.MapCodec;
+
+import com.mojang.serialization.Codec;
+
+import com.innspectre.ecology.data.ProfileTable;
+
 import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
 import java.util.List;
@@ -26,7 +34,23 @@ public final class EcohavenGroundFeatureProfiles {
 
     private EcohavenGroundFeatureProfiles() {}
 
-    public record Category(String id, int averageChunksBetweenAttempts) {
+    /** How a category's templates are recoloured. */
+    public enum MaterialKind {
+        /** Biome wood palette, one wood per object (oak_* blocks are the source). */
+        WOOD,
+        /** Biome stone set, per-block mix (cobblestone family is the source), moss by humidity. */
+        STONE,
+        /** Placed exactly as built. */
+        NONE
+    }
+
+    /**
+     * @param biomes full biome ids this category may appear in; empty = every
+     *               biome reached by the ground-object placement. Biome
+     *               template folders still narrow it further.
+     */
+    public record Category(String id, int averageChunksBetweenAttempts,
+            MaterialKind material, Set<String> biomes) {
         public Category {
             if (id == null || id.isBlank()) {
                 throw new IllegalArgumentException("Ground-object category cannot be blank");
@@ -36,18 +60,64 @@ public final class EcohavenGroundFeatureProfiles {
                         "Ground-object rarity must be positive: " + id
                 );
             }
+            if (material == null) {
+                throw new IllegalArgumentException("Ground-object material kind missing: " + id);
+            }
+            biomes = Set.copyOf(biomes);
         }
+
+        public boolean allowsBiome(String biomeId) {
+            return biomes.isEmpty() || biomes.contains(biomeId);
+        }
+    }
+
+    private static Category category(String id, int rarity, MaterialKind material, String... biomes) {
+        Set<String> ids = new LinkedHashSet<>();
+        for (String biome : biomes) {
+            ids.add(biome.contains(":") ? biome : "minecraft:" + biome);
+        }
+        return new Category(id, rarity, material, ids);
     }
 
     // A category receives at most one placement attempt when its rarity roll
     // succeeds. These are average chunk intervals, not attempts per chunk.
     private static final List<Category> CATEGORIES = List.of(
-            new Category("fallen_logs", 12),
-            new Category("stumps", 18),
-            new Category("wood_piles", 24),
-            new Category("small_rocks", 6),
-            new Category("large_rocks", 16),
-            new Category("boulders", 32)
+            category("fallen_logs", 12, MaterialKind.WOOD),
+            category("stumps", 18, MaterialKind.WOOD),
+            category("wood_piles", 24, MaterialKind.WOOD),
+            category("small_rocks", 6, MaterialKind.STONE),
+            category("large_rocks", 16, MaterialKind.STONE),
+            category("boulders", 32, MaterialKind.STONE),
+
+            // Old stonework, recoloured with the local stone sets.
+            category("cairns", 40, MaterialKind.STONE,
+                    "plains", "snowy_plains", "meadow", "cherry_grove", "grove", "snowy_slopes",
+                    "windswept_hills", "windswept_gravelly_hills", "windswept_forest",
+                    "taiga", "snowy_taiga", "old_growth_pine_taiga", "old_growth_spruce_taiga",
+                    "savanna_plateau", "windswept_savanna", "badlands", "wooded_badlands",
+                    "stony_shore"),
+            category("ruined_walls", 56, MaterialKind.STONE,
+                    "plains", "sunflower_plains", "meadow", "forest", "birch_forest",
+                    "flower_forest", "dappled_forest", "dark_forest", "old_growth_birch_forest",
+                    "taiga", "windswept_hills", "windswept_forest", "savanna", "savanna_plateau",
+                    "snowy_plains"),
+
+            // Animal signs and termite mounds: placed as built (user-designed
+            // templates; categories with no templates yet are no-ops).
+            category("animal_bones", 40, MaterialKind.NONE,
+                    "desert", "badlands", "eroded_badlands", "wooded_badlands",
+                    "savanna", "savanna_plateau", "windswept_savanna", "snowy_plains"),
+            category("burrows", 24, MaterialKind.NONE,
+                    "plains", "sunflower_plains", "meadow", "savanna", "savanna_plateau",
+                    "forest", "birch_forest", "flower_forest", "dappled_forest",
+                    "taiga", "snowy_taiga", "snowy_plains", "desert"),
+            category("nests", 28, MaterialKind.NONE,
+                    "forest", "birch_forest", "flower_forest", "dappled_forest", "dark_forest",
+                    "old_growth_birch_forest", "taiga", "old_growth_pine_taiga",
+                    "old_growth_spruce_taiga", "jungle", "sparse_jungle", "swamp"),
+            category("termite_mounds", 10, MaterialKind.NONE,
+                    "savanna", "savanna_plateau", "windswept_savanna",
+                    "badlands", "wooded_badlands", "eroded_badlands")
     );
 
     private static final Set<String> CATEGORY_IDS = CATEGORIES.stream()
@@ -62,10 +132,6 @@ public final class EcohavenGroundFeatureProfiles {
      */
     private static final Map<String, Map<String, Integer>> GROUND_WOOD_OVERRIDES =
             Map.ofEntries(
-                    Map.entry("birch_forest", Map.of("birch", 1)),
-                    Map.entry("flower_forest", Map.of("oak", 3, "birch", 1)),
-                    Map.entry("dappled_forest", Map.of("oak", 3, "birch", 1)),
-                    Map.entry("grove", Map.of("spruce", 1)),
                     Map.entry("cherry_grove", Map.of("cherry", 1)),
                     Map.entry("jungle", Map.of("jungle", 1)),
                     Map.entry("sparse_jungle", Map.of("jungle", 1)),
@@ -95,6 +161,14 @@ public final class EcohavenGroundFeatureProfiles {
         return CATEGORY_IDS.contains(id);
     }
 
+    private static final Map<String, Category> CATEGORY_BY_ID = CATEGORIES.stream()
+            .collect(java.util.stream.Collectors.toUnmodifiableMap(Category::id, c -> c));
+
+    /** The category, or null for an unknown id. */
+    public static Category categoryOrNull(String id) {
+        return CATEGORY_BY_ID.get(id);
+    }
+
     public static Category category(String id) {
         return CATEGORIES.stream()
                 .filter(category -> category.id().equals(id))
@@ -118,14 +192,49 @@ public final class EcohavenGroundFeatureProfiles {
         );
     }
 
-    private static final Map<ResourceKey<Biome>, Map<String, Integer>>
-            WOOD_WEIGHTS_BY_BIOME = buildWoodWeights();
+    /** A biome's ground-object wood palette, e.g. {"oak": 3, "birch": 1}. */
+    public record WoodPalette(Map<String, Integer> woods) {
+        public static final MapCodec<WoodPalette> MAP_CODEC = RecordCodecBuilder.mapCodec(i -> i.group(
+                Codec.unboundedMap(Codec.STRING, Codec.INT).fieldOf("woods").forGetter(WoodPalette::woods)
+        ).apply(i, WoodPalette::new));
+
+        public WoodPalette {
+            for (Map.Entry<String, Integer> entry : woods.entrySet()) {
+                if (entry.getKey().isBlank() || entry.getValue() < 1) {
+                    throw new IllegalArgumentException("Invalid wood weight: " + entry.getKey());
+                }
+            }
+            woods = Map.copyOf(woods);
+        }
+    }
+
+    /**
+     * Wood palettes by biome: derived from tree profiles and the overrides
+     * above, plus datapack entries
+     * (data/&lt;ns&gt;/ecohaven/ground_wood_palettes/*.json:
+     * {"biome": "minecraft:plains", "woods": {"oak": 1}}). A wood may carry a
+     * namespace ("somemod:maple"). Biomes with no palette get no wood objects.
+     */
+    public static final ProfileTable<ResourceKey<Biome>, WoodPalette> WOOD_TABLE =
+            new ProfileTable<>("ground_wood_palettes", buildWoodPalettes());
 
     private static final Set<String> KNOWN_WOOD_TYPES = buildKnownWoodTypes();
 
-    /** Cached wood-family weights: no profile traversal during worldgen. */
+    public static void registerData() {
+        WOOD_TABLE.registerReloader(Ecohaven.id("ground_wood_palettes"), "ecohaven/ground_wood_palettes",
+                "biome", ResourceKey.codec(Registries.BIOME), WoodPalette.MAP_CODEC);
+    }
+
+    /** Wood-family weights for a biome (empty if it has no palette). */
     public static Map<String, Integer> woodWeightsFor(ResourceKey<Biome> biome) {
-        return WOOD_WEIGHTS_BY_BIOME.getOrDefault(biome, Map.of());
+        WoodPalette palette = WOOD_TABLE.getOrNull(biome);
+        return palette == null ? Map.of() : palette.woods();
+    }
+
+    private static Map<ResourceKey<Biome>, WoodPalette> buildWoodPalettes() {
+        Map<ResourceKey<Biome>, WoodPalette> palettes = new LinkedHashMap<>();
+        buildWoodWeights().forEach((biome, weights) -> palettes.put(biome, new WoodPalette(weights)));
+        return palettes;
     }
 
     private static Map<ResourceKey<Biome>, Map<String, Integer>> buildWoodWeights() {
@@ -151,7 +260,7 @@ public final class EcohavenGroundFeatureProfiles {
                 Map.copyOf(weights)
         ));
 
-        return Map.copyOf(byBiome);
+        return byBiome;
     }
 
     /** Recognise vanilla wood keys and custom tree-family names. */

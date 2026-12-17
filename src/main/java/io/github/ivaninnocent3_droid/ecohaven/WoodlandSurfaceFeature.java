@@ -6,7 +6,6 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.core.Registry;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.core.registries.Registries;
-import net.minecraft.resources.Identifier;
 import net.minecraft.resources.ResourceKey;
 import net.minecraft.tags.BlockTags;
 import net.minecraft.util.RandomSource;
@@ -20,9 +19,6 @@ import net.minecraft.world.level.levelgen.feature.Feature;
 import net.minecraft.world.level.levelgen.placement.PlacedFeature;
 
 public final class WoodlandSurfaceFeature implements Feature {
-
-    private static final Identifier PATCHED_GRASS_ID =
-            Identifier.fromNamespaceAndPath("ecology", "patched_grass");
 
     public static final MapCodec<WoodlandSurfaceFeature> CODEC =
             MapCodec.unit(new WoodlandSurfaceFeature());
@@ -62,10 +58,9 @@ public final class WoodlandSurfaceFeature implements Feature {
             RandomSource random,
             BlockPos origin
     ) {
-        Block patchedGrass =
-                BuiltInRegistries.BLOCK.getValue(PATCHED_GRASS_ID);
+        Block patchedGrass = EcologyBlocks.patchedGrass();
 
-        if (patchedGrass == Blocks.AIR) {
+        if (patchedGrass == null) {
             Ecohaven.LOGGER.error(
                     "Could not find ecology:patched_grass. " +
                     "Check the ecology dependency."
@@ -95,6 +90,15 @@ public final class WoodlandSurfaceFeature implements Feature {
 
                 if (!groundState.is(Blocks.GRASS_BLOCK)
                         && !groundState.is(Blocks.DIRT)) {
+                    continue;
+                }
+
+                // Per-column biome check: the feature runs once per chunk
+                // (no origin biome filter), so a chunk straddling a forest
+                // edge converts exactly its woodland columns. Checking only
+                // the origin used to leave straight chunk-aligned lines.
+                var biome = level.getBiome(groundPos).unwrapKey();
+                if (biome.isEmpty() || !Ecohaven.isWoodland(biome.get())) {
                     continue;
                 }
 

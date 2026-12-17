@@ -1,5 +1,7 @@
 package io.github.ivaninnocent3_droid.ecohaven;
 
+import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
@@ -28,10 +30,29 @@ public class EcohavenWorldFeatures {
         for (EcohavenTreeProfiles.TreeSpawn tree :
                 EcohavenTreeProfiles.allTreeSpawns()) {
 
-            WeightedList.Builder<TemplateFeature.TemplateEntry> templates =
-                    new WeightedList.Builder<>();
+            List<TemplateFeature.TemplateEntry> entries = new ArrayList<>();
+            List<Long> weights = new ArrayList<>();
 
-            int addedTemplates = 0;
+            // Family weights describe each family's share of the trees, so
+            // a family's template weights are normalised by its own total.
+            // Without this, a family with more templates would win more often
+            // than its weight says. scale is the LCM of all family totals,
+            // which keeps every final weight an exact integer.
+            Map<String, Integer> familyTotals = new HashMap<>();
+            long scale = 1;
+            for (EcohavenTreeProfiles.FamilySpawn family : tree.families()) {
+                List<EcohavenTreeTemplateCatalog.TreeTemplate> variants =
+                        treeCatalog.getOrDefault(family.family(), List.of());
+                int total = 0;
+                for (EcohavenTreeTemplateCatalog.TreeTemplate variant : variants) {
+                    total += tree.sizeWeights().weight(variant.size())
+                            * family.variantWeights().getOrDefault(variant.variant(), 1);
+                }
+                familyTotals.put(family.family(), total);
+                if (total > 0) {
+                    scale = lcm(scale, total);
+                }
+            }
 
             for (EcohavenTreeProfiles.FamilySpawn family : tree.families()) {
                 List<EcohavenTreeTemplateCatalog.TreeTemplate> variants =
@@ -57,16 +78,16 @@ public class EcohavenWorldFeatures {
                         continue;
                     }
 
-                    int finalWeight = Math.multiplyExact(
-                            Math.multiplyExact(family.weight(), sizeWeight),
-                            variantWeight
+                    long finalWeight = Math.multiplyExact(
+                            Math.multiplyExact(
+                                    (long) family.weight() * sizeWeight,
+                                    variantWeight
+                            ),
+                            scale / familyTotals.get(family.family())
                     );
 
-                    templates.add(
-                            TemplateFeature.TemplateEntry.of(variant.template()),
-                            finalWeight
-                    );
-                    addedTemplates++;
+                    entries.add(TemplateFeature.TemplateEntry.of(variant.template()));
+                    weights.add(finalWeight);
                 }
 
                 for (String configuredVariant : family.variantWeights().keySet()) {
@@ -80,12 +101,24 @@ public class EcohavenWorldFeatures {
                 }
             }
 
-            if (addedTemplates == 0) {
+            if (entries.isEmpty()) {
                 throw new IllegalStateException(
                         "Tree spawn '" + tree.id()
                                 + "' has no templates with positive size weights. "
                                 + "Check its TreeSizeWeights configuration."
                 );
+            }
+
+            // Reduce by the common divisor so the generated JSON stays readable.
+            long divisor = 0;
+            for (long weight : weights) {
+                divisor = gcd(divisor, weight);
+            }
+
+            WeightedList.Builder<TemplateFeature.TemplateEntry> templates =
+                    new WeightedList.Builder<>();
+            for (int i = 0; i < entries.size(); i++) {
+                templates.add(entries.get(i), Math.toIntExact(weights.get(i) / divisor));
             }
 
             context.register(
@@ -129,5 +162,18 @@ public class EcohavenWorldFeatures {
                 GroundFeature.FEATURE_KEY,
                 new GroundFeature()
         );
+    }
+
+    private static long gcd(long a, long b) {
+        while (b != 0) {
+            long t = a % b;
+            a = b;
+            b = t;
+        }
+        return a;
+    }
+
+    private static long lcm(long a, long b) {
+        return Math.multiplyExact(a / gcd(a, b), b);
     }
 }

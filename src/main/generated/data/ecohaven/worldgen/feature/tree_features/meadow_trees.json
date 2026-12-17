@@ -89,6 +89,36 @@
         "id": "ecohaven:trees/oak_05"
       },
       "weight": 12
+    },
+    {
+      "data": {
+        "id": "ecohaven:trees/birch_01"
+      },
+      "weight": 40
+    },
+    {
+      "data": {
+        "id": "ecohaven:trees/birch_small_01"
+      },
+      "weight": 10
+    },
+    {
+      "data": {
+        "id": "ecohaven:trees/birch_small_02"
+      },
+      "weight": 10
+    },
+    {
+      "data": {
+        "id": "ecohaven:trees/birch_small_03"
+      },
+      "weight": 10
+    },
+    {
+      "data": {
+        "id": "ecohaven:trees/birch_small_04"
+      },
+      "weight": 10
     }
   ]
 }

@@ -426,6 +426,30 @@ private static BiomeProfile oakProfile(
         );
     }
 
+    /**
+     * Birch-only convenience profile using default size weights.
+     */
+    private static BiomeProfile birchProfile(
+            String id,
+            String biome,
+            String vanillaTreeFeature,
+            int baseCount,
+            float extraChance,
+            int extraCount
+    ) {
+        return biomeProfile(
+                id,
+                biome,
+                vanillaTreeFeature,
+                baseCount,
+                extraChance,
+                extraCount,
+                Blocks.BIRCH_SAPLING,
+                List.of(FamilySpawn.family("birch")),
+                TreeSizeWeights.DEFAULT
+        );
+    }
+
     private static final List<BiomeProfile> PROFILES = List.of(
 
             // ------------------------------------------------------------
@@ -444,65 +468,99 @@ private static BiomeProfile oakProfile(
                 )
         ),
 
-            oakProfile(
-                    "birch_forest",
-                    "birch_forest",
-                    "trees_birch",
-                    16, 0.10F, 1
-            ),
+        birchProfile(
+                "birch_forest",
+                "birch_forest",
+                "trees_birch",
+                16, 0.10F, 1
+        ),
 
-            oakProfile(
-                    "flower_forest",
-                    "flower_forest",
-                    "trees_flower_forest",
-                    9, 0.10F, 1
-            ),
+        // Vanilla: 20% birch, 10% fancy oak, otherwise oak.
+        biomeProfile(
+                "flower_forest",
+                "flower_forest",
+                "trees_flower_forest",
+                9, 0.10F, 1,
+                Blocks.OAK_SAPLING,
+                List.of(
+                        FamilySpawn.family("oak", 4),
+                        FamilySpawn.family("birch", 1)
+                )
+        ),
 
-            oakProfile(
-                    "dappled_forest",
-                    "dappled_forest",
-                    "trees_dappled_forest",
-                    9, 0.0F, 0
-            ),
+        // Vanilla uses poplars; oak/birch stand in until poplar templates exist.
+        biomeProfile(
+                "dappled_forest",
+                "dappled_forest",
+                "trees_dappled_forest",
+                9, 0.0F, 0,
+                Blocks.OAK_SAPLING,
+                List.of(
+                        FamilySpawn.family("oak", 3),
+                        FamilySpawn.family("birch", 1)
+                )
+        ),
 
-            oakProfile(
-                    "windswept_forest",
-                    "windswept_forest",
-                    "trees_windswept_forest",
-                    5, 0.10F, 1
-            ),
+        // Vanilla windswept trees: about two-thirds spruce, the rest oak.
+        biomeProfile(
+                "windswept_forest",
+                "windswept_forest",
+                "trees_windswept_forest",
+                5, 0.10F, 1,
+                Blocks.OAK_SAPLING,
+                List.of(
+                        FamilySpawn.family("spruce", 2),
+                        FamilySpawn.family("oak", 1)
+                )
+        ),
 
             // ------------------------------------------------------------
             // Mountain / highland
             // ------------------------------------------------------------
 
-            oakProfile(
-                    "grove",
-                    "grove",
-                    "trees_grove",
-                    16, 0.10F, 1
-            ),
+        spruceProfile(
+                "grove",
+                "grove",
+                "trees_grove",
+                16, 0.10F, 1
+        ),
 
-            oakProfile(
-                    "meadow",
-                    "meadow",
-                    "trees_meadow",
-                    0, 0.01F, 1
-            ),
+        // Vanilla meadow trees: half fancy oak, half birch.
+        biomeProfile(
+                "meadow",
+                "meadow",
+                "trees_meadow",
+                0, 0.01F, 1,
+                Blocks.OAK_SAPLING,
+                List.of(
+                        FamilySpawn.family("oak", 1),
+                        FamilySpawn.family("birch", 1)
+                )
+        ),
 
-            oakProfile(
-                    "windswept_hills",
-                    "windswept_hills",
-                    "trees_windswept_hills",
-                    0, 0.10F, 1
-            ),
+        biomeProfile(
+                "windswept_hills",
+                "windswept_hills",
+                "trees_windswept_hills",
+                0, 0.10F, 1,
+                Blocks.OAK_SAPLING,
+                List.of(
+                        FamilySpawn.family("spruce", 2),
+                        FamilySpawn.family("oak", 1)
+                )
+        ),
 
-            oakProfile(
-                    "windswept_gravelly_hills",
-                    "windswept_gravelly_hills",
-                    "trees_windswept_hills",
-                    0, 0.10F, 1
-            ),
+        biomeProfile(
+                "windswept_gravelly_hills",
+                "windswept_gravelly_hills",
+                "trees_windswept_hills",
+                0, 0.10F, 1,
+                Blocks.OAK_SAPLING,
+                List.of(
+                        FamilySpawn.family("spruce", 2),
+                        FamilySpawn.family("oak", 1)
+                )
+        ),
 
             // ------------------------------------------------------------
             // Cherry
@@ -632,19 +690,19 @@ private static BiomeProfile oakProfile(
             // Snowy
             // ------------------------------------------------------------
 
-            oakProfile(
-                    "snowy_plains",
-                    "snowy_plains",
-                    "trees_snowy",
-                    0, 0.10F, 1
-            ),
+        spruceProfile(
+                "snowy_plains",
+                "snowy_plains",
+                "trees_snowy",
+                0, 0.10F, 1
+        ),
 
-            oakProfile(
-                    "ice_spikes",
-                    "ice_spikes",
-                    "trees_snowy",
-                    0, 0.10F, 1
-            ),
+        spruceProfile(
+                "ice_spikes",
+                "ice_spikes",
+                "trees_snowy",
+                0, 0.10F, 1
+        ),
 
             // ------------------------------------------------------------
             // Badlands
@@ -660,6 +718,18 @@ private static BiomeProfile oakProfile(
 
     public static List<BiomeProfile> profiles() {
         return PROFILES;
+    }
+
+    /**
+     * Profiles whose ground is mostly snow when trees generate. Their trees
+     * may also stand on snow blocks / powder snow (like vanilla's
+     * spruce_on_snow); elsewhere the sapling survival check alone decides.
+     */
+    private static final java.util.Set<String> SNOW_GROUND_PROFILES =
+            java.util.Set.of("grove");
+
+    public static boolean allowsSnowGround(BiomeProfile profile) {
+        return SNOW_GROUND_PROFILES.contains(profile.id());
     }
 
     public static List<TreeSpawn> allTreeSpawns() {

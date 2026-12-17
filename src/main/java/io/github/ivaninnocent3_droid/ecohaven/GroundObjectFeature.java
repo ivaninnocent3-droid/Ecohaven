@@ -6,6 +6,7 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.TreeMap;
 
 import com.mojang.serialization.Codec;
 import com.mojang.serialization.MapCodec;
@@ -17,6 +18,7 @@ import net.minecraft.core.Registry;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.resources.Identifier;
 import net.minecraft.resources.ResourceKey;
+import net.minecraft.tags.FluidTags;
 import net.minecraft.util.RandomSource;
 import net.minecraft.world.level.WorldGenLevel;
 import net.minecraft.world.level.biome.Biome;
@@ -68,11 +70,14 @@ public record GroundObjectFeature(
     @Override
     public boolean place(WorldGenLevel level, ChunkGenerator chunkGenerator,
             RandomSource random, BlockPos origin) {
-        ResourceKey<Biome> biome = level.getBiome(origin).unwrapKey().orElse(null);
+        Holder<Biome> biomeHolder = level.getBiome(origin);
+        ResourceKey<Biome> biome = biomeHolder.unwrapKey().orElse(null);
         if (biome == null) return false;
+        if (!categoryInfo().allowsBiome(biome.identifier().toString())) return false;
 
-        TemplateChoice selected = chooseTemplate(random, biome);
-        if (selected == null) return false;
+        Selection selection = chooseTemplate(random, biome);
+        if (selection == null) return false;
+        TemplateChoice selected = selection.template();
 
         Rotation rotation = Rotation.values()[random.nextInt(Rotation.values().length)];
         StructureTemplateManager manager = level.getLevel().getServer().getStructureTemplateManager();
@@ -91,28 +96,128 @@ public record GroundObjectFeature(
             }
         }
 
-        // The selected biome material is now applied to every compatible block
-        // in the NBT, not merely used to choose a material-specific template.
-        if (!selected.material().isEmpty()) {
+        // Recolour the NBT with the biome's materials (wood: one per object;
+        // stone: a per-block mix within one stone set, with moss by humidity
+        // and nearby water; see GroundMaterialProcessor).
+        if (!selection.materials().isEmpty()) {
+            float mossChance = 0.0F;
+            if (selection.rockProfile() != null
+                    && GroundMaterialProcessor.anyHasMossyVariant(selection.materials().keySet())) {
+                mossChance = EcohavenRockMaterialProfiles.mossChance(
+                        selection.rockProfile(), waterProximity(level, origin));
+            }
             settings.addProcessor(new GroundMaterialProcessor(
-                    selected.material(), isWoodCategory()
+                    selection.materials(), kind() == EcohavenGroundFeatureProfiles.MaterialKind.WOOD, mossChance
             ));
         }
 
-        return template.placeInWorld(level, position, position, settings, random, 3);
+        boolean placed = template.placeInWorld(level, position, position, settings, random, 3);
+
+        if (!placed) return false;
+
+        // Logs and stumps age with the conditions: moss, litter and shelf
+        // mushrooms on them, mushrooms beside them (see FallenLogDecay).
+        if (category.equals("fallen_logs") || category.equals("stumps")) {
+            FallenLogDecay.decorate(level, random, biomeHolder,
+                    template.getBoundingBox(settings, position),
+                    EcohavenRockMaterialProfiles.profileFor(biome).humidity(),
+                    waterProximity(level, origin),
+                    chunkGenerator.getSeaLevel());
+        }
+        // Rocks: gravel/coarse dirt around big ones, pebbles near small ones.
+        if (selection.stoneSet() != null) {
+            switch (category) {
+                case "boulders" -> RockSurroundings.scatterAround(level, random,
+                        template.getBoundingBox(settings, position), 2,
+                        selection.stoneSet(), waterProximity(level, origin));
+                case "large_rocks" -> RockSurroundings.scatterAround(level, random,
+                        template.getBoundingBox(settings, position), 1,
+                        selection.stoneSet(), waterProximity(level, origin));
+                case "small_rocks" -> RockSurroundings.pebbles(level, random,
+                        template.getBoundingBox(settings, position), selection.stoneSet());
+                default -> { }
+            }
+        }
+        return true;
     }
 
-    private TemplateChoice chooseTemplate(RandomSource random, ResourceKey<Biome> biome) {
+    private EcohavenGroundFeatureProfiles.Category categoryInfo() {
+        EcohavenGroundFeatureProfiles.Category info =
+                EcohavenGroundFeatureProfiles.categoryOrNull(category);
+        // Unknown id (e.g. a datapack feature JSON): treat as stone, anywhere.
+        return info != null ? info : new EcohavenGroundFeatureProfiles.Category(
+                category, 1, EcohavenGroundFeatureProfiles.MaterialKind.STONE, java.util.Set.of());
+    }
+
+    private EcohavenGroundFeatureProfiles.MaterialKind kind() {
+        return categoryInfo().material();
+    }
+
+    /** How far around a rock to look for water when deciding on moss. */
+    private static final int WATER_SCAN_RADIUS = 6;
+
+    /**
+     * 1 with water right beside the origin, falling linearly to 0 at
+     * WATER_SCAN_RADIUS; 0 if none. Scans outward ring by ring (y -1..+1)
+     * and stops at the first water, so it is cheap near water and at most
+     * 13 x 13 x 3 fluid reads otherwise. Called for rocks (moss) and for
+     * logs/stumps (decay).
+     */
+    private static float waterProximity(WorldGenLevel level, BlockPos origin) {
+        BlockPos.MutableBlockPos check = new BlockPos.MutableBlockPos();
+        for (int r = 1; r <= WATER_SCAN_RADIUS; r++) {
+            for (int dx = -r; dx <= r; dx++) {
+                for (int dz = -r; dz <= r; dz++) {
+                    if (Math.max(Math.abs(dx), Math.abs(dz)) != r) continue;
+                    for (int dy = -1; dy <= 1; dy++) {
+                        check.set(origin.getX() + dx, origin.getY() + dy, origin.getZ() + dz);
+                        if (level.getFluidState(check).is(FluidTags.WATER)) {
+                            return 1.0F - (r - 1) / (float) WATER_SCAN_RADIUS;
+                        }
+                    }
+                }
+            }
+        }
+        return 0.0F;
+    }
+
+    /**
+     * The template to place, the material weights to recolour it with and,
+     * for rocks, the biome rock profile (humidity for moss).
+     */
+    private record Selection(
+            TemplateChoice template,
+            Map<String, Integer> materials,
+            EcohavenRockMaterialProfiles.RockProfile rockProfile,
+            EcohavenRockMaterialProfiles.StoneSet stoneSet
+    ) {}
+
+    private Selection chooseTemplate(RandomSource random, ResourceKey<Biome> biome) {
         if (templates.isEmpty()) return null;
         String biomeId = biome.identifier().toString();
-        Map<String, Integer> materialWeights = isWoodCategory()
-                ? EcohavenGroundFeatureProfiles.woodWeightsFor(biome)
-                : EcohavenRockMaterialProfiles.weightsFor(biome);
+        // Sorted: profile maps built with Map.of iterate in a per-JVM random
+        // order, which would make the same seed generate differently.
+        // Rocks: one stone set per rock (grey, red, white…) by biome weight;
+        // its materials then drive template choice and the per-block mix.
+        EcohavenGroundFeatureProfiles.MaterialKind kind = kind();
+        EcohavenRockMaterialProfiles.RockProfile rockProfile = null;
+        EcohavenRockMaterialProfiles.StoneSet stoneSet = null;
+        Map<String, Integer> materialWeights;
+        switch (kind) {
+            case WOOD -> materialWeights = new TreeMap<>(EcohavenGroundFeatureProfiles.woodWeightsFor(biome));
+            case STONE -> {
+                rockProfile = EcohavenRockMaterialProfiles.profileFor(biome);
+                stoneSet = EcohavenRockMaterialProfiles.chooseSet(rockProfile, random);
+                if (stoneSet == null) return null; // profile names only missing sets
+                materialWeights = new TreeMap<>(stoneSet.materials());
+            }
+            default -> materialWeights = new TreeMap<>();
+        }
 
         // Wood objects only belong in biomes whose tree profile defines a
         // wood palette. This prevents generic oak templates leaking into
         // unrelated biomes that have no configured tree family.
-        if (isWoodCategory() && materialWeights.isEmpty()) return null;
+        if (kind == EcohavenGroundFeatureProfiles.MaterialKind.WOOD && materialWeights.isEmpty()) return null;
 
         boolean hasApplicableGeneral = templates.stream().anyMatch(choice ->
                 choice.material().isEmpty() && appliesToBiome(choice, biomeId));
@@ -148,17 +253,31 @@ public record GroundObjectFeature(
             totalWeight = Math.addExact(totalWeight, choice.weight());
         }
         int roll = random.nextInt(totalWeight);
+        TemplateChoice chosen = resolved.get(resolved.size() - 1);
         for (TemplateChoice choice : resolved) {
             roll -= choice.weight();
-            if (roll < 0) return choice;
+            if (roll < 0) {
+                chosen = choice;
+                break;
+            }
         }
-        return resolved.get(resolved.size() - 1);
+
+        // A material-specific template keeps its own material. A generic one
+        // takes the rolled wood (one per object) or, for stone, the whole
+        // rolled stone set so every block can be a different stone of it.
+        Map<String, Integer> materials;
+        if (kind == EcohavenGroundFeatureProfiles.MaterialKind.NONE) {
+            materials = Map.of();
+        } else if (!chosen.material().isEmpty()) {
+            materials = Map.of(chosen.material(), 1);
+        } else if (kind == EcohavenGroundFeatureProfiles.MaterialKind.WOOD) {
+            materials = material.isEmpty() ? Map.of() : Map.of(material, 1);
+        } else {
+            materials = materialWeights;
+        }
+        return new Selection(chosen, materials, rockProfile, stoneSet);
     }
 
-    private boolean isWoodCategory() {
-        return category.equals("fallen_logs") || category.equals("stumps")
-                || category.equals("wood_piles");
-    }
 
     private static boolean appliesToBiome(TemplateChoice choice, String biomeId) {
         return choice.biome().isEmpty() || choice.biome().equals(biomeId);

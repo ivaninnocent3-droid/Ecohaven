@@ -1,11 +1,66 @@
 package io.github.ivaninnocent3_droid.ecohaven.ecology.vegetation;
 
+import java.lang.reflect.Field;
+import java.lang.reflect.Modifier;
+import java.util.Collection;
+import java.util.Collections;
+import java.util.LinkedHashMap;
+import java.util.Map;
+
+import com.mojang.serialization.Codec;
+import com.mojang.serialization.DataResult;
 import net.minecraft.world.level.block.Blocks;
 
 public final class PlantSpeciesRegistry {
 
     private PlantSpeciesRegistry() {
     }
+
+    /**
+     * Species by id ("poppy", "short_grass"…), collected from the constants
+     * below, so a new constant is picked up automatically. Built lazily:
+     * the constants must exist first.
+     */
+    private static final class ById {
+        static final Map<String, PlantSpecies> MAP = build();
+
+        private static Map<String, PlantSpecies> build() {
+            Map<String, PlantSpecies> byId = new LinkedHashMap<>();
+            for (Field field : PlantSpeciesRegistry.class.getDeclaredFields()) {
+                if (field.getType() == PlantSpecies.class && Modifier.isStatic(field.getModifiers())) {
+                    try {
+                        PlantSpecies species = (PlantSpecies) field.get(null);
+                        if (byId.put(species.id(), species) != null) {
+                            throw new IllegalStateException("Duplicate plant species id: " + species.id());
+                        }
+                    } catch (IllegalAccessException e) {
+                        throw new IllegalStateException(e);
+                    }
+                }
+            }
+            return Collections.unmodifiableMap(byId);
+        }
+    }
+
+    public static PlantSpecies byId(String id) {
+        return ById.MAP.get(id);
+    }
+
+    public static Collection<PlantSpecies> all() {
+        return ById.MAP.values();
+    }
+
+    /** Species by id in JSON, e.g. "poppy". */
+    public static final Codec<PlantSpecies> CODEC = Codec.STRING.comapFlatMap(
+            id -> {
+                PlantSpecies species = byId(id);
+                return species != null
+                        ? DataResult.success(species)
+                        : DataResult.error(() -> "Unknown plant species: " + id
+                                + " (known: " + ById.MAP.keySet() + ")");
+            },
+            PlantSpecies::id
+    );
 
     // ------------------------------------------------------------
     // GROUND COVER

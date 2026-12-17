@@ -1,5 +1,6 @@
 package io.github.ivaninnocent3_droid.ecohaven.ecology.vegetation;
 
+import net.minecraft.tags.BlockTags;
 import net.minecraft.world.level.block.Block;
 
 import java.util.Objects;
@@ -96,6 +97,15 @@ public final class PlantSpecies {
 
     public float exposurePreference() {
         return exposurePreference;
+    }
+
+    /**
+     * Flowers: every SPECIAL species plus common ground-cover flowers
+     * (dandelion, poppy, oxeye daisy...). Grasses and ferns are not flowers.
+     */
+    public boolean isFlower() {
+        return role == PlantRole.SPECIAL
+                || block.defaultBlockState().is(BlockTags.SMALL_FLOWERS);
     }
 
     public float spreadChance() {

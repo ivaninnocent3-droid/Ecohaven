@@ -221,6 +221,15 @@ public final class VegetationGrowth {
             return;
         }
 
+        // Same patched-grass flower rate as world generation.
+        if (!profile.rollPatchedGrassFlower(
+                sourceSpecies,
+                level.getBlockState(plantPos.below()),
+                random
+        )) {
+            return;
+        }
+
         placeSpecies(
                 level,
                 sourceSpecies,

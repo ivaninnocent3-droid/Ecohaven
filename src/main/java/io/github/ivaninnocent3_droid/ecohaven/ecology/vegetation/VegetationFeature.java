@@ -1,5 +1,7 @@
 package io.github.ivaninnocent3_droid.ecohaven.ecology.vegetation;
 
+import io.github.ivaninnocent3_droid.ecohaven.EcologyBlocks;
+
 import java.util.List;
 
 import com.mojang.serialization.MapCodec;
@@ -60,6 +62,8 @@ public final class VegetationFeature implements Feature {
         private static final int MAX_PATCH_ATTEMPTS = 32;
 
         private static final int MAX_PATCH_SPECIES = 3;
+        private static final int MAX_PALETTE_ROLLS = 12;
+
 
         private static final float PATCH_DOMINANCE = 0.68F;
 
@@ -93,17 +97,12 @@ private static boolean placePatch(
         VegetationProfile profile,
         VegetationPatch patch,
         RandomSource random,
-        int startX,
-        int startZ
+        int centerX,
+        int centerZ
 ) {
     if (patch == null) {
         return false;
     }
-    int centerX =
-            startX + random.nextInt(16);
-
-    int centerZ =
-            startZ + random.nextInt(16);
 
     int attempts =
             MIN_PATCH_ATTEMPTS
@@ -151,6 +150,12 @@ private static boolean placePatch(
 
         BlockPos groundPos =
                 new BlockPos(x, surfaceY, z);
+
+        // A patch stays inside its own biome profile, like spreading:
+        // no flower patch spilling across a biome border.
+        if (profileAt(level, groundPos) != profile) {
+            continue;
+        }
 
         /*
          * Check spacing before doing the more expensive
@@ -273,79 +278,88 @@ private static boolean placePatch(
             RandomSource random,
             BlockPos origin
     ) {
-        var biomeHolder = level.getBiome(origin);
-
-        var biomeKey = biomeHolder.unwrapKey();
-
-        if (biomeKey.isEmpty()) {
-            return false;
-        }
-
-        VegetationProfile profile =
-                BiomeVegetationProfiles.profileFor(biomeKey.get());
-
-        if (profile == null) {
-            return false;
-        }
-
+        // Every attempt uses the profile of the biome it lands in, rather
+        // than the profile at the chunk origin. Using the origin made whole
+        // chunks follow one biome's rules, leaving straight chunk-aligned
+        // lines along biome borders.
         int startX = origin.getX() & ~15;
         int startZ = origin.getZ() & ~15;
 
         boolean changed = false;
 
-        // Normal vegetation.
-        for (int attempt = 0;
-        attempt < profile.attemptsPerChunk();
-        attempt++) {
+        // Normal vegetation: maxAttempts candidate columns, each kept with
+        // probability attemptsPerChunk / maxAttempts for its own biome, so
+        // every biome keeps its configured density.
+        // Max across profiles (datapacks can change it on reload).
+        int maxAttempts = BiomeVegetationProfiles.maxAttemptsPerChunk();
+        for (int attempt = 0; attempt < maxAttempts; attempt++) {
+            int x = startX + random.nextInt(16);
+            int z = startZ + random.nextInt(16);
 
-        int x = startX + random.nextInt(16);
-        int z = startZ + random.nextInt(16);
+            VegetationProfile profile = profileAt(level, x, z);
 
-        changed |= placeVegetation(
-                level,
-                profile,
-                random,
-                new BlockPos(x, 0, z),
-                null
-        );
+            if (profile == null
+                    || random.nextInt(maxAttempts) >= profile.attemptsPerChunk()) {
+                continue;
+            }
+
+            changed |= placeVegetation(
+                    level,
+                    profile,
+                    random,
+                    new BlockPos(x, 0, z),
+                    null
+            );
         }
 
-        // Occasional dominant plant community.
-        if (random.nextFloat() < profile.dominantPatchChance() * 0.5F) {
+        // Occasional dominant plant community, using the profile at its own
+        // centre (and built from the environment at that same centre).
+        int patchCenterX = startX + random.nextInt(16);
+        int patchCenterZ = startZ + random.nextInt(16);
+        VegetationProfile patchProfile = profileAt(level, patchCenterX, patchCenterZ);
 
-int patchCenterX =
-        startX + random.nextInt(16);
+        if (patchProfile != null
+                && random.nextFloat() < patchProfile.dominantPatchChance() * 0.5F) {
 
-int patchCenterZ =
-        startZ + random.nextInt(16);
+            VegetationPatch patch = createPatch(
+                    level,
+                    patchProfile,
+                    random,
+                    patchCenterX,
+                    patchCenterZ
+            );
 
-VegetationPatch patch =
-        createPatch(
-                level,
-                profile,
-                random,
-                patchCenterX,
-                patchCenterZ
-        );
-
-        changed |= placePatch(
-                level,
-                profile,
-                patch,
-                random,
-                startX,
-                startZ
-        );
+            changed |= placePatch(
+                    level,
+                    patchProfile,
+                    patch,
+                    random,
+                    patchCenterX,
+                    patchCenterZ
+            );
         }
+
         changed |= placeSpreadingVegetation(
                 level,
-                profile,
                 random,
                 startX,
                 startZ
         );
-        
+
         return changed;
+    }
+
+    /** The vegetation profile of the biome at the surface of this column. */
+    private static VegetationProfile profileAt(WorldGenLevel level, int x, int z) {
+        int surfaceY = level.getHeight(Heightmap.Types.OCEAN_FLOOR_WG, x, z) - 1;
+        return profileAt(level, new BlockPos(x, surfaceY, z));
+    }
+
+    private static VegetationProfile profileAt(WorldGenLevel level, BlockPos pos) {
+        var biomeKey = level.getBiome(pos).unwrapKey();
+        return biomeKey.isEmpty()
+                ? null
+                : BiomeVegetationProfiles.profileFor(biomeKey.get());
     }
 
     /**
@@ -353,7 +367,10 @@ VegetationPatch patch =
      * vegetation.
      */
     private static boolean isSuitableGround(BlockState state) {
+        // Patched grass (Ecology's woodland floor) is accepted; flowers on it
+        // are thinned by the profile's patchedGrassFlowerChance.
         return state.is(Blocks.GRASS_BLOCK)
+                || EcologyBlocks.isPatchedGrass(state)
                 || state.is(Blocks.DIRT)
                 || state.is(Blocks.PODZOL)
                 || state.is(Blocks.COARSE_DIRT)
@@ -697,7 +714,11 @@ private static VegetationPatch createPatch(
                     )
             );
 
-    while (palette.size() < paletteSize) {
+    // Bounded: a heavily weighted dominant species could otherwise keep
+    // being re-rolled for a long time before a second species comes up.
+    for (int tries = 0;
+         palette.size() < paletteSize && tries < MAX_PALETTE_ROLLS;
+         tries++) {
 
         PlantSpecies candidate =
                 selectSpecies(
@@ -731,10 +752,11 @@ private static VegetationPatch createPatch(
     );
 }
 
+/** Patch-eligible species: see {@link PlantSpecies#isFlower()}. */
 private static boolean isFlowerSpecies(
         PlantSpecies species
 ) {
-    return species.role() == PlantRole.SPECIAL;
+    return species.isFlower();
 }
 
 private static boolean placeVegetation(
@@ -799,6 +821,12 @@ if (species == null) {
     return false;
 }
 
+// Flowers on patched grass are thinned. Patches pass their species in as
+// forcedSpecies, so a patch that runs onto patched grass keeps its species
+// there, just more sparsely.
+if (!profile.rollPatchedGrassFlower(species, groundState, random)) {
+    return false;
+}
 
 BlockState plantState =
         species.block().defaultBlockState();
@@ -873,7 +901,6 @@ return true;
 
 private static boolean placeSpreadingVegetation(
         WorldGenLevel level,
-        VegetationProfile profile,
         RandomSource random,
         int startX,
         int startZ
@@ -886,6 +913,14 @@ private static boolean placeSpreadingVegetation(
 
         int targetX = startX + random.nextInt(16);
         int targetZ = startZ + random.nextInt(16);
+
+        // The target's own profile; findNearbySpecies only accepts sources
+        // in the same profile.
+        VegetationProfile profile = profileAt(level, targetX, targetZ);
+
+        if (profile == null) {
+            continue;
+        }
 
         PlantSpecies sourceSpecies =
                 findNearbySpecies(

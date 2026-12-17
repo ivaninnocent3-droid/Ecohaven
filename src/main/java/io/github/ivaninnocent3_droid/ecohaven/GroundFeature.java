@@ -13,9 +13,9 @@ import net.minecraft.util.RandomSource;
 import net.minecraft.world.level.WorldGenLevel;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
-import net.minecraft.world.level.block.SlabBlock;
+import net.minecraft.world.level.block.DoublePlantBlock;
+import net.minecraft.world.level.block.SweetBerryBushBlock;
 import net.minecraft.world.level.block.state.BlockState;
-import net.minecraft.world.level.block.state.properties.SlabType;
 import net.minecraft.world.level.chunk.ChunkGenerator;
 import net.minecraft.world.level.levelgen.Heightmap;
 import net.minecraft.world.level.levelgen.feature.Feature;
@@ -42,9 +42,18 @@ public final class GroundFeature implements Feature {
     private static final int SHADE_SCAN_HEIGHT = 8;
     private static final int MOISTURE_SCAN_RADIUS = 2;
 
+
     private enum Detail {
-        MOSS, MUSHROOM, STONE, SOIL, MUD, CLAY, ORCHID
+        MOSS, MUSHROOM, SOIL, MUD, CLAY, ORCHID, MOSS_CLEARING, THICKET
     }
+
+    /** Moss clearings need a dense canopy over the centre. */
+    private static final float CLEARING_MIN_SHADE = 0.6F;
+    /** Thickets need open sky over the centre... */
+    private static final float THICKET_MAX_SHADE = 0.25F;
+    /** ...and at least this many of 8 surrounding samples under canopy. */
+    private static final int THICKET_MIN_SHADED_SAMPLES = 2;
+    private static final int THICKET_EDGE_DISTANCE = 5;
 
     public GroundFeature() {}
 
@@ -68,26 +77,30 @@ public final class GroundFeature implements Feature {
             RandomSource random,
             BlockPos origin
     ) {
-        var biomeKey = level.getBiome(origin).unwrapKey();
-        if (biomeKey.isEmpty()) {
-            return false;
-        }
-
-        GroundFeatureProfiles.Profile profile =
-                GroundFeatureProfiles.profileFor(biomeKey.get());
-        if (profile == null || profile.totalWeight() == 0) {
-            return false;
-        }
-
         int startX = origin.getX() & ~15;
         int startZ = origin.getZ() & ~15;
         boolean changed = false;
 
-        for (int attempt = 0; attempt < profile.attemptsPerChunk(); attempt++) {
+        // Each attempt uses the profile of the biome it lands in (no origin
+        // biome filter), kept with probability attempts / max attempts so
+        // every biome keeps its configured density. Using the origin's
+        // profile made whole chunks follow one biome at biome borders.
+        int maxAttempts = GroundFeatureProfiles.maxAttemptsPerChunk();
+        for (int attempt = 0; attempt < maxAttempts; attempt++) {
             int x = startX + random.nextInt(16);
             int z = startZ + random.nextInt(16);
             int surfaceY = level.getHeight(Heightmap.Types.OCEAN_FLOOR_WG, x, z) - 1;
             BlockPos groundPos = new BlockPos(x, surfaceY, z);
+
+            var biomeKey = level.getBiome(groundPos).unwrapKey();
+            GroundFeatureProfiles.Profile profile = biomeKey.isEmpty()
+                    ? null
+                    : GroundFeatureProfiles.profileFor(biomeKey.get());
+            if (profile == null || profile.totalWeight() == 0
+                    || random.nextInt(maxAttempts) >= profile.attemptsPerChunk()) {
+                continue;
+            }
+
             BlockState ground = level.getBlockState(groundPos);
 
             if (!isSuitableGround(ground) || !level.getBlockState(groundPos.above()).isAir()) {
@@ -102,11 +115,12 @@ public final class GroundFeature implements Feature {
             changed |= switch (detail) {
                 case MOSS -> placeMoss(level, groundPos, ground, random);
                 case MUSHROOM -> placeMushroom(level, groundPos, random);
-                case STONE -> placeStone(level, groundPos, profile, random);
                 case SOIL -> placeSoilPatch(level, groundPos, ground, random);
                 case MUD -> placeWetSoil(level, groundPos, ground, Blocks.MUD, random);
                 case CLAY -> placeWetSoil(level, groundPos, ground, Blocks.CLAY, random);
                 case ORCHID -> placeOrchid(level, groundPos);
+                case MOSS_CLEARING -> placeMossClearing(level, groundPos, random);
+                case THICKET -> placeThicket(level, groundPos, random);
             };
         }
 
@@ -122,26 +136,37 @@ public final class GroundFeature implements Feature {
         if (roll < 0) return Detail.MOSS;
         roll -= profile.mushroomWeight();
         if (roll < 0) return Detail.MUSHROOM;
-        roll -= profile.stoneWeight();
-        if (roll < 0) return Detail.STONE;
         roll -= profile.soilWeight();
         if (roll < 0) return Detail.SOIL;
         roll -= profile.mudWeight();
         if (roll < 0) return Detail.MUD;
         roll -= profile.clayWeight();
         if (roll < 0) return Detail.CLAY;
-        return Detail.ORCHID;
+        roll -= profile.orchidWeight();
+        if (roll < 0) return Detail.ORCHID;
+        roll -= profile.mossClearingWeight();
+        if (roll < 0) return Detail.MOSS_CLEARING;
+        return Detail.THICKET;
     }
 
     private static boolean isSuitableGround(BlockState state) {
-        return state.is(Blocks.GRASS_BLOCK)
-                || state.is(Blocks.DIRT)
+        return isSoftSoil(state)
                 || state.is(Blocks.COARSE_DIRT)
                 || state.is(Blocks.PODZOL)
                 || state.is(Blocks.ROOTED_DIRT)
                 || state.is(Blocks.MOSS_BLOCK)
                 || state.is(Blocks.MUD)
                 || state.is(Blocks.MYCELIUM);
+    }
+
+    /**
+     * Grass, dirt and Ecology's patched grass. This feature runs after the
+     * woodland surface, so covered forest floor is usually patched grass.
+     */
+    private static boolean isSoftSoil(BlockState state) {
+        return state.is(Blocks.GRASS_BLOCK)
+                || state.is(Blocks.DIRT)
+                || EcologyBlocks.isPatchedGrass(state);
     }
 
     private static boolean placeMoss(
@@ -154,7 +179,7 @@ public final class GroundFeature implements Feature {
         }
 
         if (random.nextInt(5) == 0
-                && (ground.is(Blocks.GRASS_BLOCK) || ground.is(Blocks.DIRT))
+                && isSoftSoil(ground)
                 && (shade >= 0.35F || moisture >= 0.45F)) {
             return level.setBlock(groundPos, Blocks.MOSS_BLOCK.defaultBlockState(), 2);
         }
@@ -173,68 +198,10 @@ public final class GroundFeature implements Feature {
         return placeAbove(level, groundPos, mushroom.defaultBlockState());
     }
 
-    private static boolean placeStone(
-            WorldGenLevel level,
-            BlockPos groundPos,
-            GroundFeatureProfiles.Profile profile,
-            RandomSource random
-    ) {
-        GroundFeatureProfiles.StonePalette palette =
-                GroundFeatureProfiles.stonePaletteFor(profile.biome());
-        if (palette.totalWeight() <= 0) {
-            return false;
-        }
-
-        int roll = random.nextInt(palette.totalWeight());
-        Block slab;
-        if ((roll -= palette.stoneWeight()) < 0) {
-            slab = Blocks.STONE_SLAB;
-        } else if ((roll -= palette.cobblestoneWeight()) < 0) {
-            slab = Blocks.COBBLESTONE_SLAB;
-        } else if ((roll -= palette.andesiteWeight()) < 0) {
-            slab = Blocks.ANDESITE_SLAB;
-        } else if ((roll -= palette.dioriteWeight()) < 0) {
-            slab = Blocks.DIORITE_SLAB;
-        } else if ((roll -= palette.graniteWeight()) < 0) {
-            slab = Blocks.GRANITE_SLAB;
-        } else if ((roll -= palette.tuffWeight()) < 0) {
-            slab = Blocks.TUFF_SLAB;
-        } else {
-            slab = Blocks.STONE_BRICK_SLAB;
-        }
-
-        // Humidity is an independent condition modifier. Biome humidity
-        // supplies the baseline; nearby water adds a local microclimate bonus.
-        float humidity = Math.min(
-                1.0F,
-                palette.humidity() * 0.70F
-                        + calculateMoisture(level, groundPos) * 0.30F
-        );
-        float mossChance = humidity * 0.65F;
-
-        // Vanilla has a mossy cobblestone block but no mossy cobblestone slab.
-        // Use the full block for that variant; other stone fragments remain slabs.
-        if (slab == Blocks.COBBLESTONE_SLAB && random.nextFloat() < mossChance) {
-            return placeAbove(
-                    level,
-                    groundPos,
-                    Blocks.MOSSY_COBBLESTONE.defaultBlockState()
-            );
-        }
-
-        if (slab == Blocks.STONE_BRICK_SLAB && random.nextFloat() < mossChance) {
-            slab = Blocks.MOSSY_STONE_BRICK_SLAB;
-        }
-
-        BlockState state = slab.defaultBlockState()
-                .setValue(SlabBlock.TYPE, SlabType.BOTTOM);
-        return placeAbove(level, groundPos, state);
-    }
-
     private static boolean placeSoilPatch(
             WorldGenLevel level, BlockPos groundPos, BlockState ground, RandomSource random
     ) {
-        if (!ground.is(Blocks.GRASS_BLOCK) && !ground.is(Blocks.DIRT)) {
+        if (!isSoftSoil(ground)) {
             return false;
         }
         Block replacement = switch (random.nextInt(3)) {
@@ -249,7 +216,7 @@ public final class GroundFeature implements Feature {
             WorldGenLevel level, BlockPos groundPos, BlockState ground,
             Block replacement, RandomSource random
     ) {
-        if ((!ground.is(Blocks.GRASS_BLOCK) && !ground.is(Blocks.DIRT))
+        if (!isSoftSoil(ground)
                 || !hasNearbyWater(level, groundPos)) {
             return false;
         }
@@ -262,6 +229,106 @@ public final class GroundFeature implements Feature {
 
     private static boolean placeOrchid(WorldGenLevel level, BlockPos groundPos) {
         return placeAbove(level, groundPos, Blocks.BLUE_ORCHID.defaultBlockState());
+    }
+
+    /**
+     * A ragged patch (radius 2-4) of moss blocks with some moss carpet, only
+     * under a dense canopy. Converts soft soil, podzol and coarse dirt;
+     * keeps whatever already stands on the ground.
+     */
+    private static boolean placeMossClearing(WorldGenLevel level, BlockPos center, RandomSource random) {
+        if (calculateShade(level, center) < CLEARING_MIN_SHADE) return false;
+
+        int radius = 2 + random.nextInt(3);
+        boolean changed = false;
+        BlockPos.MutableBlockPos pos = new BlockPos.MutableBlockPos();
+        for (int dx = -radius; dx <= radius; dx++) {
+            for (int dz = -radius; dz <= radius; dz++) {
+                float edge = radius - random.nextFloat() * 1.5F;
+                if (dx * dx + dz * dz > edge * edge) continue;
+                int x = center.getX() + dx;
+                int z = center.getZ() + dz;
+                pos.set(x, level.getHeight(Heightmap.Types.OCEAN_FLOOR_WG, x, z) - 1, z);
+                if (Math.abs(pos.getY() - center.getY()) > 2) continue;
+                BlockState ground = level.getBlockState(pos);
+                if (!isSoftSoil(ground) && !ground.is(Blocks.PODZOL) && !ground.is(Blocks.COARSE_DIRT)) continue;
+
+                level.setBlock(pos, Blocks.MOSS_BLOCK.defaultBlockState(), 2);
+                changed = true;
+                BlockPos above = pos.above();
+                if (level.isEmptyBlock(above) && random.nextFloat() < 0.35F) {
+                    level.setBlock(above, Blocks.MOSS_CARPET.defaultBlockState(), 2);
+                }
+            }
+        }
+        return changed;
+    }
+
+    /**
+     * A cluster of bushes at a forest edge: the centre is open, but canopy
+     * lies a few blocks away in at least two directions (or a clearing).
+     * Cold biomes get mostly sweet berries; elsewhere bushes with some
+     * berries, rose bushes, and firefly bushes near water.
+     */
+    private static boolean placeThicket(WorldGenLevel level, BlockPos center, RandomSource random) {
+        if (calculateShade(level, center) > THICKET_MAX_SHADE) return false;
+        int shaded = 0;
+        BlockPos.MutableBlockPos pos = new BlockPos.MutableBlockPos();
+        for (int i = 0; i < 8; i++) {
+            double angle = i * Math.PI / 4.0;
+            int x = center.getX() + (int) Math.round(Math.cos(angle) * THICKET_EDGE_DISTANCE);
+            int z = center.getZ() + (int) Math.round(Math.sin(angle) * THICKET_EDGE_DISTANCE);
+            pos.set(x, level.getHeight(Heightmap.Types.OCEAN_FLOOR_WG, x, z) - 1, z);
+            if (calculateShade(level, pos) >= 0.5F) shaded++;
+        }
+        if (shaded < THICKET_MIN_SHADED_SAMPLES) return false;
+
+        boolean cold = level.getBiome(center).value().getBaseTemperature() < 0.4F;
+        boolean wet = hasNearbyWater(level, center);
+        int plants = 3 + random.nextInt(5);
+        boolean changed = false;
+        for (int i = 0; i < plants; i++) {
+            int x = center.getX() + random.nextInt(5) - 2;
+            int z = center.getZ() + random.nextInt(5) - 2;
+            pos.set(x, level.getHeight(Heightmap.Types.OCEAN_FLOOR_WG, x, z) - 1, z);
+            if (Math.abs(pos.getY() - center.getY()) > 2) continue;
+            BlockState ground = level.getBlockState(pos);
+            if (!isSuitableGround(ground)) continue;
+            BlockPos plantPos = pos.above();
+            if (!level.isEmptyBlock(plantPos)) continue;
+
+            float roll = random.nextFloat();
+            BlockState plant;
+            if (cold) {
+                plant = roll < 0.65F ? berryBush(random) : Blocks.BUSH.defaultBlockState();
+            } else if (roll < 0.55F) {
+                plant = Blocks.BUSH.defaultBlockState();
+            } else if (roll < 0.75F) {
+                plant = berryBush(random);
+            } else if (roll < 0.87F && wet) {
+                plant = Blocks.FIREFLY_BUSH.defaultBlockState();
+            } else if (roll < 0.95F) {
+                // Rose bush: two blocks tall.
+                BlockState rose = Blocks.ROSE_BUSH.defaultBlockState();
+                if (level.isEmptyBlock(plantPos.above()) && rose.canSurvive(level, plantPos)) {
+                    DoublePlantBlock.placeAt(level, rose, plantPos, 2);
+                    changed = true;
+                }
+                continue;
+            } else {
+                plant = Blocks.BUSH.defaultBlockState();
+            }
+            if (plant.canSurvive(level, plantPos)) {
+                level.setBlock(plantPos, plant, 2);
+                changed = true;
+            }
+        }
+        return changed;
+    }
+
+    private static BlockState berryBush(RandomSource random) {
+        return Blocks.SWEET_BERRY_BUSH.defaultBlockState()
+                .setValue(SweetBerryBushBlock.AGE, 1 + random.nextInt(3));
     }
 
     private static boolean placeAbove(

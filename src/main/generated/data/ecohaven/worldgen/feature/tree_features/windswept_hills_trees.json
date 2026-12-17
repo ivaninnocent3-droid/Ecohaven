@@ -14,6 +14,48 @@
   "templates": [
     {
       "data": {
+        "id": "ecohaven:trees/spruce_01"
+      },
+      "weight": 40
+    },
+    {
+      "data": {
+        "id": "ecohaven:trees/spruce_small_01"
+      },
+      "weight": 10
+    },
+    {
+      "data": {
+        "id": "ecohaven:trees/spruce_02"
+      },
+      "weight": 40
+    },
+    {
+      "data": {
+        "id": "ecohaven:trees/spruce_small_02"
+      },
+      "weight": 10
+    },
+    {
+      "data": {
+        "id": "ecohaven:trees/spruce_03"
+      },
+      "weight": 40
+    },
+    {
+      "data": {
+        "id": "ecohaven:trees/spruce_small_03"
+      },
+      "weight": 10
+    },
+    {
+      "data": {
+        "id": "ecohaven:trees/spruce_small_04"
+      },
+      "weight": 10
+    },
+    {
+      "data": {
         "id": "ecohaven:trees/oak_01"
       },
       "weight": 12

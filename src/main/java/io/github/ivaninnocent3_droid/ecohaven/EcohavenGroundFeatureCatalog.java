@@ -18,9 +18,6 @@ public final class EcohavenGroundFeatureCatalog {
 
     private static final String RESOURCE_PATH =
             "src/main/resources/data/ecohaven/structure/ground_features";
-    private static final Set<String> WOOD_CATEGORIES = Set.of(
-            "fallen_logs", "stumps", "wood_piles"
-    );
 
     private EcohavenGroundFeatureCatalog() {}
 
@@ -136,7 +133,12 @@ public final class EcohavenGroundFeatureCatalog {
 
     private static ParsedName parseName(String category, String prefix,
             Set<String> knownWood, Set<String> knownRock) {
-        if (WOOD_CATEGORIES.contains(category)) {
+        EcohavenGroundFeatureProfiles.MaterialKind kind =
+                EcohavenGroundFeatureProfiles.category(category).material();
+        if (kind == EcohavenGroundFeatureProfiles.MaterialKind.NONE) {
+            return new ParsedName(prefix, "");
+        }
+        if (kind == EcohavenGroundFeatureProfiles.MaterialKind.WOOD) {
             if (prefix.equals("wood")) return new ParsedName("wood", "");
             String material = matchingLeadingMaterial(prefix, knownWood);
             return material.isEmpty()

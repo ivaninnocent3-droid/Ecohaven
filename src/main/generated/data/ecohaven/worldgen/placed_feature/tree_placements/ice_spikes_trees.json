@@ -38,7 +38,7 @@
           },
           {
             "type": "minecraft:would_survive",
-            "state": "minecraft:oak_sapling"
+            "state": "minecraft:spruce_sapling"
           }
         ]
       }

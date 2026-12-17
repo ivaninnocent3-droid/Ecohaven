@@ -1,0 +1,16 @@
+{
+  "type": "ecohaven:ground_object",
+  "category": "burrows",
+  "processors": {
+    "processors": [
+      {
+        "blocks": [
+          "minecraft:air",
+          "minecraft:structure_block"
+        ],
+        "processor_type": "minecraft:block_ignore"
+      }
+    ]
+  },
+  "templates": []
+}

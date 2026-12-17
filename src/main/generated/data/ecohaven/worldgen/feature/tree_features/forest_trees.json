@@ -94,31 +94,31 @@
       "data": {
         "id": "ecohaven:trees/birch_01"
       },
-      "weight": 12
+      "weight": 40
     },
     {
       "data": {
         "id": "ecohaven:trees/birch_small_01"
       },
-      "weight": 3
+      "weight": 10
     },
     {
       "data": {
         "id": "ecohaven:trees/birch_small_02"
       },
-      "weight": 3
+      "weight": 10
     },
     {
       "data": {
         "id": "ecohaven:trees/birch_small_03"
       },
-      "weight": 3
+      "weight": 10
     },
     {
       "data": {
         "id": "ecohaven:trees/birch_small_04"
       },
-      "weight": 3
+      "weight": 10
     }
   ]
 }

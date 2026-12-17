@@ -1,7 +1,12 @@
 package io.github.ivaninnocent3_droid.ecohaven;
 
+import java.util.LinkedHashSet;
+import java.util.Set;
+
+import io.github.ivaninnocent3_droid.ecohaven.ecology.vegetation.BiomeVegetationProfiles;
 import io.github.ivaninnocent3_droid.ecohaven.ecology.vegetation.VegetationGrowth;
 import io.github.ivaninnocent3_droid.ecohaven.ecology.vegetation.VegetationFeature;
+import io.github.ivaninnocent3_droid.ecohaven.ecology.vegetation.VegetationProfile;
 
 import net.fabricmc.api.ModInitializer;
 import net.fabricmc.fabric.api.biome.v1.BiomeModifications;
@@ -21,11 +26,62 @@ public class Ecohaven implements ModInitializer {
     public static final String MOD_ID = "ecohaven";
     public static final Logger LOGGER = LoggerFactory.getLogger(MOD_ID);
 
+    /**
+     * Start the game with -Decohaven.debugBiomeFeatures=true to log every
+     * biome's generation features when a server starts.
+     */
+    private static final boolean DEBUG_BIOME_FEATURES =
+            Boolean.getBoolean("ecohaven.debugBiomeFeatures");
+
+    /**
+     * Wooded biomes that keep their vanilla trees (no Ecohaven tree profile)
+     * but should still receive the woodland surface treatment.
+     */
+    private static final Set<ResourceKey<Biome>> EXTRA_WOODLAND_BIOMES = Set.of(
+            vanillaBiome("dark_forest"),
+            vanillaBiome("old_growth_birch_forest")
+    );
+
+    /**
+     * Biomes that get the woodland surface: every tree-profile biome plus
+     * EXTRA_WOODLAND_BIOMES. WoodlandSurfaceFeature checks this per column.
+     */
+    private static final class Woodland {
+        static final Set<ResourceKey<Biome>> BIOMES = build();
+
+        private static Set<ResourceKey<Biome>> build() {
+            Set<ResourceKey<Biome>> biomes = new LinkedHashSet<>();
+            for (EcohavenTreeProfiles.BiomeProfile profile : EcohavenTreeProfiles.profiles()) {
+                biomes.add(profile.biome());
+            }
+            biomes.addAll(EXTRA_WOODLAND_BIOMES);
+            return java.util.Collections.unmodifiableSet(biomes);
+        }
+    }
+
+    public static boolean isWoodland(ResourceKey<Biome> biome) {
+        return Woodland.BIOMES.contains(biome);
+    }
+
+    /**
+     * Tree profiles whose removed vanilla tree feature carried leaf-litter
+     * decorators. Removing those trees also removes the litter, so the
+     * reduced litter placement is added back in these biomes only.
+     */
+    private static final Set<String> REDUCED_LEAF_LITTER_PROFILES = Set.of(
+            "forest",          // trees_birch_and_oak_leaf_litter
+            "dappled_forest"   // trees_dappled_forest (poplar leaf litter)
+    );
+
     @Override
     public void onInitialize() {
         LOGGER.info("Ecohaven initialised.");
 
-        ServerLifecycleEvents.SERVER_STARTED.register(Ecohaven::logBiomeFeatures);
+        if (DEBUG_BIOME_FEATURES) {
+            ServerLifecycleEvents.SERVER_STARTED.register(Ecohaven::logBiomeFeatures);
+        }
+
+        EcohavenData.register();
 
         WoodlandSurfaceFeature.register();
         VegetationFeature.register();
@@ -34,12 +90,18 @@ public class Ecohaven implements ModInitializer {
         GroundObjectFeature.register();
         GroundMaterialProcessor.register();
 
+        registerTreeReplacements();
+        registerDecoration();
+    }
+
+    /** Swaps each profiled biome's vanilla trees for Ecohaven's templates. */
+    private static void registerTreeReplacements() {
         for (EcohavenTreeProfiles.BiomeProfile profile :
                 EcohavenTreeProfiles.profiles()) {
-            var selector = BiomeSelectors.includeByKey(profile.biome());
-
             BiomeModifications.create(id("tree_profile/" + profile.id()))
-                    .add(ModificationPhase.REPLACEMENTS, selector, context -> {
+                    .add(ModificationPhase.REPLACEMENTS,
+                            BiomeSelectors.includeByKey(profile.biome()),
+                            context -> {
                         var generation = context.getGenerationSettings();
 
                         // Remove only the vanilla tree features assigned to this biome.
@@ -57,18 +119,75 @@ public class Ecohaven implements ModInitializer {
                                     EcohavenTreeProfiles.placedFeatureKey(tree)
                             );
                         }
+                    });
+        }
+    }
 
-                        // Add woodland surface generation.
-                        generation.addFeature(
-                                GenerationStep.Decoration.VEGETAL_DECORATION,
-                                WoodlandSurfaceFeature.PLACED_FEATURE_KEY
-                        );
-                        generation.addFeature(
-                                GenerationStep.Decoration.VEGETAL_DECORATION,
-                                VegetationFeature.PLACED_FEATURE_KEY
-                        );
+    /**
+     * Everything that decorates the ground: woodland surface, ground objects
+     * (NBT logs/stumps/rocks), ground details (moss, mushrooms, soil…),
+     * vegetation and reduced leaf litter.
+     *
+     * All of it is added in POST_PROCESSING so it is appended after the
+     * trees (vanilla trees are already in the list; Ecohaven trees are added
+     * in REPLACEMENTS). The surface, details and vegetation measure the
+     * canopy above the ground, and tree templates would otherwise overwrite
+     * logs and rocks placed before them.
+     *
+     * The order inside one biome is explicit, because every step is added by
+     * the same modification:
+     *   1. woodland surface  - covered grass becomes patched grass/dirt
+     *   2. ground objects    - NBT templates, on grass or patched grass
+     *   3. ground details    - shade/moisture-driven, on grass or patched grass
+     *   4. vegetation        - plants fill the remaining free ground
+     *   5. reduced leaf litter
+     *
+     * Ground details and vegetation are added to EVERY overworld biome:
+     * they look up the profile per column and do nothing where a biome has
+     * none, so a datapack profile for any biome works without code changes.
+     * Overworld biomes outside the known sets get steps 2-4 from a second
+     * POST_PROCESSING modification, in the same order.
+     */
+    private static void registerDecoration() {
+        Set<ResourceKey<Biome>> woodland = Woodland.BIOMES;
+        Set<ResourceKey<Biome>> litter = new LinkedHashSet<>();
+        for (EcohavenTreeProfiles.BiomeProfile profile : EcohavenTreeProfiles.profiles()) {
+            if (REDUCED_LEAF_LITTER_PROFILES.contains(profile.id())) {
+                litter.add(profile.biome());
+            }
+        }
 
-                        if (profile.id().equals("forest")) {
+        Set<ResourceKey<Biome>> vegetation = new LinkedHashSet<>();
+        for (VegetationProfile profile : BiomeVegetationProfiles.profiles()) {
+            vegetation.add(profile.biome());
+        }
+
+        Set<ResourceKey<Biome>> details = new LinkedHashSet<>();
+        for (GroundFeatureProfiles.Profile profile : GroundFeatureProfiles.profiles()) {
+            details.add(profile.biome());
+        }
+
+        Set<ResourceKey<Biome>> all = new LinkedHashSet<>(woodland);
+        all.addAll(vegetation);
+        all.addAll(details);
+
+        for (ResourceKey<Biome> biome : all) {
+            boolean addSurface = woodland.contains(biome);
+            boolean addLitter = litter.contains(biome);
+
+            BiomeModifications.create(id("decoration/" + biome.identifier().getPath()))
+                    .add(ModificationPhase.POST_PROCESSING,
+                            BiomeSelectors.includeByKey(biome),
+                            context -> {
+                        var generation = context.getGenerationSettings();
+                        if (addSurface) {
+                            generation.addFeature(
+                                    GenerationStep.Decoration.VEGETAL_DECORATION,
+                                    WoodlandSurfaceFeature.PLACED_FEATURE_KEY
+                            );
+                        }
+                        addGroundObjectsDetailsAndVegetation(generation);
+                        if (addLitter) {
                             generation.addFeature(
                                     GenerationStep.Decoration.VEGETAL_DECORATION,
                                     EcohavenWorldPlacedFeatures.REDUCED_LEAF_LITTER_PLACED_FEATURE_KEY
@@ -77,35 +196,41 @@ public class Ecohaven implements ModInitializer {
                     });
         }
 
-        // Ground objects are independent of Ecohaven's tree-placement list.
-        // Wood categories self-disable when a biome has no ground-wood palette;
-        // rock categories use their independent rock-material profiles.
+        // Remaining overworld biomes, still after trees. Wood categories
+        // self-disable where there is no wood palette; rock categories use
+        // the rock profiles (with a default); details and vegetation only
+        // act where a (possibly datapack) profile exists.
         BiomeModifications.create(id("ground_objects/overworld"))
-                .add(ModificationPhase.ADDITIONS, BiomeSelectors.foundInOverworld(), context -> {
-                    for (EcohavenGroundFeatureProfiles.Category category :
-                            EcohavenGroundFeatureProfiles.categories()) {
-                        context.getGenerationSettings().addFeature(
-                                GenerationStep.Decoration.VEGETAL_DECORATION,
-                                EcohavenGroundFeatureProfiles.placedFeatureKey(category.id())
-                        );
-                    }
-                });
+                .add(ModificationPhase.POST_PROCESSING,
+                        BiomeSelectors.foundInOverworld()
+                                .and(context -> !all.contains(context.getBiomeKey())),
+                        context -> addGroundObjectsDetailsAndVegetation(context.getGenerationSettings()));
+    }
 
-        // Ground details are configured independently from tree profiles.
-        for (GroundFeatureProfiles.Profile groundProfile :
-                GroundFeatureProfiles.profiles()) {
-            BiomeModifications.create(id("ground_details/" + groundProfile.id()))
-                    .add(ModificationPhase.ADDITIONS,
-                            BiomeSelectors.includeByKey(groundProfile.biome()),
-                            context -> context.getGenerationSettings().addFeature(
-                                    GenerationStep.Decoration.VEGETAL_DECORATION,
-                                    GroundFeature.PLACED_FEATURE_KEY
-                            ));
+    /** Steps 2-4 of the decoration order, shared by both modifications. */
+    private static void addGroundObjectsDetailsAndVegetation(
+            net.fabricmc.fabric.api.biome.v1.BiomeModificationContext.GenerationSettingsContext generation
+    ) {
+        for (EcohavenGroundFeatureProfiles.Category category :
+                EcohavenGroundFeatureProfiles.categories()) {
+            generation.addFeature(
+                    GenerationStep.Decoration.VEGETAL_DECORATION,
+                    EcohavenGroundFeatureProfiles.placedFeatureKey(category.id())
+            );
         }
+        generation.addFeature(GenerationStep.Decoration.VEGETAL_DECORATION, GroundFeature.PLACED_FEATURE_KEY);
+        generation.addFeature(GenerationStep.Decoration.VEGETAL_DECORATION, VegetationFeature.PLACED_FEATURE_KEY);
     }
 
     public static Identifier id(String path) {
         return Identifier.fromNamespaceAndPath(MOD_ID, path);
+    }
+
+    private static ResourceKey<Biome> vanillaBiome(String path) {
+        return ResourceKey.create(
+                Registries.BIOME,
+                Identifier.fromNamespaceAndPath("minecraft", path)
+        );
     }
 
     private static void logBiomeFeatures(net.minecraft.server.MinecraftServer server) {

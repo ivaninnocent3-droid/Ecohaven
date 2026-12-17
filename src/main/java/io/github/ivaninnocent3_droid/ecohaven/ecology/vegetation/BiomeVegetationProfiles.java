@@ -1,5 +1,7 @@
 package io.github.ivaninnocent3_droid.ecohaven.ecology.vegetation;
 
+import com.innspectre.ecology.data.ProfileTable;
+import io.github.ivaninnocent3_droid.ecohaven.Ecohaven;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.resources.Identifier;
 import net.minecraft.resources.ResourceKey;
@@ -46,6 +48,33 @@ public final class BiomeVegetationProfiles {
         );
     }
 
+    /**
+     * As above, with an explicit flower rate on Ecology's patched grass
+     * relative to ordinary grass (0-1). The default is
+     * {@link VegetationProfile#DEFAULT_PATCHED_GRASS_FLOWER_CHANCE}.
+     * Patched grass forms under canopy, so this mainly tunes how flowery
+     * the shaded forest floor is.
+     */
+    private static VegetationProfile profile(
+            String id,
+            String biome,
+            List<PlantSpecies> species,
+            int attemptsPerChunk,
+            float dominantPatchChance,
+            float smallPlantChance,
+            float patchedGrassFlowerChance
+    ) {
+        return new VegetationProfile(
+                id,
+                biome(biome),
+                species,
+                attemptsPerChunk,
+                dominantPatchChance,
+                smallPlantChance,
+                patchedGrassFlowerChance
+        );
+    }
+
     private static final List<VegetationProfile> PROFILES = List.of(
 
             /*
@@ -65,7 +94,10 @@ public final class BiomeVegetationProfiles {
                         PlantSpeciesRegistry.DANDELION,
                         PlantSpeciesRegistry.POPPY,
                         PlantSpeciesRegistry.OXEYE_DAISY,
-                        PlantSpeciesRegistry.LILY_OF_THE_VALLEY
+                        PlantSpeciesRegistry.LILY_OF_THE_VALLEY,
+                        PlantSpeciesRegistry.LILAC,
+                        PlantSpeciesRegistry.ROSE_BUSH,
+                        PlantSpeciesRegistry.PEONY
                 ),
                 14,
                 0.12F,
@@ -100,11 +132,15 @@ public final class BiomeVegetationProfiles {
                         PlantSpeciesRegistry.OXEYE_DAISY,
                         PlantSpeciesRegistry.FERN,
                         PlantSpeciesRegistry.ALLIUM,
-                        PlantSpeciesRegistry.LILY_OF_THE_VALLEY
+                        PlantSpeciesRegistry.LILY_OF_THE_VALLEY,
+                        PlantSpeciesRegistry.LILAC,
+                        PlantSpeciesRegistry.ROSE_BUSH,
+                        PlantSpeciesRegistry.PEONY
                 ),
                 12,
                 0.12F,
-                0.30F
+                0.30F,
+                0.60F   // flower-rich: flowers stay common under canopy
         ),
 
         profile(
@@ -167,7 +203,8 @@ public final class BiomeVegetationProfiles {
                         PlantSpeciesRegistry.TALL_GRASS,
                         PlantSpeciesRegistry.DANDELION,
                         PlantSpeciesRegistry.POPPY,
-                        PlantSpeciesRegistry.OXEYE_DAISY
+                        PlantSpeciesRegistry.OXEYE_DAISY,
+                        PlantSpeciesRegistry.SUNFLOWER
                 ),
                 16,
                 0.15F,
@@ -404,7 +441,8 @@ public final class BiomeVegetationProfiles {
                 ),
                 18,
                 0.16F,
-                0.30F
+                0.30F,
+                0.20F   // dense canopy: very few flowers on the shaded floor
         )
     );
 
@@ -414,19 +452,50 @@ public final class BiomeVegetationProfiles {
      * ResourceKey is used rather than biome instances so this remains
      * compatible with Minecraft's registry-based biome system.
      */
-    private static final Map<ResourceKey<Biome>, VegetationProfile> BY_BIOME =
-            PROFILES.stream().collect(
-                    Collectors.toUnmodifiableMap(
+    /**
+     * Built-in profiles plus datapack overrides
+     * (data/&lt;ns&gt;/ecohaven/vegetation_profiles/*.json, keyed by "biome";
+     * see VegetationProfile.MAP_CODEC). The vegetation feature runs in every
+     * overworld biome and does nothing where there is no profile, so a JSON
+     * profile for any biome (modded ones too) takes effect in new chunks.
+     */
+    public static final ProfileTable<ResourceKey<Biome>, VegetationProfile> TABLE =
+            new ProfileTable<>("vegetation_profiles", PROFILES.stream().collect(
+                    Collectors.toMap(
                             VegetationProfile::biome,
-                            Function.identity()
-                    )
-            );
+                            Function.identity(),
+                            (a, b) -> { throw new IllegalStateException("Duplicate vegetation profile: " + a.id()); },
+                            java.util.LinkedHashMap::new
+                    )));
 
-    public static List<VegetationProfile> profiles() {
-        return PROFILES;
+    private static volatile int maxAttemptsPerChunk = computeMaxAttempts();
+
+    static {
+        TABLE.onReload(() -> maxAttemptsPerChunk = computeMaxAttempts());
+    }
+
+    public static void registerData() {
+        TABLE.registerReloader(Ecohaven.id("vegetation_profiles"), "ecohaven/vegetation_profiles",
+                "biome", ResourceKey.codec(Registries.BIOME), VegetationProfile.MAP_CODEC);
+    }
+
+    public static java.util.Collection<VegetationProfile> profiles() {
+        return TABLE.values();
     }
 
     public static VegetationProfile profileFor(ResourceKey<Biome> biome) {
-        return BY_BIOME.get(biome);
+        return TABLE.getOrNull(biome);
+    }
+
+    /** The largest attemptsPerChunk of any current profile. */
+    public static int maxAttemptsPerChunk() {
+        return maxAttemptsPerChunk;
+    }
+
+    private static int computeMaxAttempts() {
+        return TABLE.values().stream()
+                .mapToInt(VegetationProfile::attemptsPerChunk)
+                .max()
+                .orElse(1);
     }
 }

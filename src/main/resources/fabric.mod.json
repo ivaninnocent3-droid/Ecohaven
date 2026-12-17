@@ -4,7 +4,10 @@
   "id": "ecohaven",
   "version": "${version}",
   "name": "Ecohaven",
-  "description": "A terrain and world-generation mod focused on shaping continents, coastlines, islands, and natural landscapes.",
+  "description": "Environment layer for Ecology: template-based trees, woodland ground surfaces, fallen logs and rocks, ground details, biome-aware vegetation and vegetation that keeps growing after world generation.",
+  "authors": [
+    "InnSpectre"
+  ],
   "contact": {
     "homepage": "https://github.com/ivaninnocent3-droid/Ecohaven",
     "sources": "https://github.com/ivaninnocent3-droid/Ecohaven"

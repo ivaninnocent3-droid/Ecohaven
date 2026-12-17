@@ -10,7 +10,7 @@
     },
     {
       "type": "minecraft:heightmap",
-      "heightmap": "OCEAN_FLOOR"
+      "heightmap": "MOTION_BLOCKING_NO_LEAVES"
     },
     {
       "type": "minecraft:biome"
@@ -25,34 +25,61 @@
             "tag": "minecraft:air"
           },
           {
-            "type": "minecraft:matching_blocks",
-            "blocks": [
-              "minecraft:grass_block",
-              "minecraft:dirt",
-              "minecraft:coarse_dirt",
-              "minecraft:podzol",
-              "minecraft:mycelium",
-              "minecraft:moss_block",
-              "minecraft:stone",
-              "minecraft:cobblestone",
-              "minecraft:mossy_cobblestone",
-              "minecraft:andesite",
-              "minecraft:diorite",
-              "minecraft:granite",
-              "minecraft:tuff",
-              "minecraft:calcite",
-              "minecraft:dripstone_block",
-              "minecraft:deepslate",
-              "minecraft:gravel",
-              "minecraft:sandstone",
-              "minecraft:red_sandstone",
-              "minecraft:basalt",
-              "minecraft:blackstone"
-            ],
-            "offset": [
-              0,
-              -1,
-              0
+            "type": "minecraft:any_of",
+            "predicates": [
+              {
+                "type": "minecraft:matching_block_tag",
+                "offset": [
+                  0,
+                  -1,
+                  0
+                ],
+                "tag": "minecraft:dirt"
+              },
+              {
+                "type": "minecraft:matching_block_tag",
+                "offset": [
+                  0,
+                  -1,
+                  0
+                ],
+                "tag": "minecraft:sand"
+              },
+              {
+                "type": "minecraft:matching_block_tag",
+                "offset": [
+                  0,
+                  -1,
+                  0
+                ],
+                "tag": "minecraft:terracotta"
+              },
+              {
+                "type": "minecraft:matching_blocks",
+                "blocks": [
+                  "minecraft:stone",
+                  "minecraft:cobblestone",
+                  "minecraft:mossy_cobblestone",
+                  "minecraft:andesite",
+                  "minecraft:diorite",
+                  "minecraft:granite",
+                  "minecraft:tuff",
+                  "minecraft:calcite",
+                  "minecraft:dripstone_block",
+                  "minecraft:deepslate",
+                  "minecraft:gravel",
+                  "minecraft:snow_block",
+                  "minecraft:sandstone",
+                  "minecraft:red_sandstone",
+                  "minecraft:basalt",
+                  "minecraft:blackstone"
+                ],
+                "offset": [
+                  0,
+                  -1,
+                  0
+                ]
+              }
             ]
           }
         ]
