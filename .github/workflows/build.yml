@@ -2,6 +2,13 @@
 # and submitted pull request. This can help catch issues that only occur on
 # certain platforms or Java versions, and provides a first line of defence
 # against bad commits.
+#
+# Ecohaven compiles against Ecology through a local jar
+# (build.gradle: files("../Ecology/build/libs/ecology-1.0.0.jar")), so both
+# repositories are checked out side by side, as on a development machine:
+#   $GITHUB_WORKSPACE/Ecohaven
+#   $GITHUB_WORKSPACE/Ecology
+# and Ecology is built first. Ecology's main branch is used.
 
 name: build
 on: [pull_request, push]
@@ -10,21 +17,33 @@ jobs:
   build:
     runs-on: ubuntu-24.04
     steps:
-      - name: checkout repository
+      - name: checkout ecohaven
         uses: actions/checkout@v6
-      - name: validate gradle wrapper
+        with:
+          path: Ecohaven
+      - name: checkout ecology
+        uses: actions/checkout@v6
+        with:
+          repository: ivaninnocent3-droid/Ecology
+          ref: main
+          path: Ecology
+      - name: validate gradle wrappers
         uses: gradle/actions/wrapper-validation@v6
       - name: setup jdk
         uses: actions/setup-java@v5
         with:
           java-version: '25'
           distribution: 'microsoft'
-      - name: make gradle wrapper executable
-        run: chmod +x ./gradlew
-      - name: build
+      - name: make gradle wrappers executable
+        run: chmod +x Ecohaven/gradlew Ecology/gradlew
+      - name: build ecology
+        working-directory: Ecology
+        run: ./gradlew build
+      - name: build ecohaven
+        working-directory: Ecohaven
         run: ./gradlew build
       - name: capture build artifacts
         uses: actions/upload-artifact@v7
         with:
           name: Artifacts
-          path: build/libs/
+          path: Ecohaven/build/libs/
