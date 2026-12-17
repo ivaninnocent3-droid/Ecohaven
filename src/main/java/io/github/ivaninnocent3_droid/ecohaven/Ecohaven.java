@@ -32,6 +32,7 @@ public class Ecohaven implements ModInitializer {
         VegetationGrowth.register();
         GroundFeature.register();
         GroundObjectFeature.register();
+        GroundMaterialProcessor.register();
 
         for (EcohavenTreeProfiles.BiomeProfile profile :
                 EcohavenTreeProfiles.profiles()) {
@@ -76,9 +77,9 @@ public class Ecohaven implements ModInitializer {
                     });
         }
 
-        // Ground objects are independent of Ecohaven's tree-profile list.
-        // This lets biome-specific template folders work in any Overworld biome,
-        // including biomes that do not have a custom Ecohaven tree profile.
+        // Ground objects are independent of Ecohaven's tree-placement list.
+        // Wood categories self-disable when a biome has no ground-wood palette;
+        // rock categories use their independent rock-material profiles.
         BiomeModifications.create(id("ground_objects/overworld"))
                 .add(ModificationPhase.ADDITIONS, BiomeSelectors.foundInOverworld(), context -> {
                     for (EcohavenGroundFeatureProfiles.Category category :

@@ -84,11 +84,21 @@ public record GroundObjectFeature(
         BlockPos position = origin.offset(offsetX).offset(offsetZ);
         StructurePlaceSettings settings = new StructurePlaceSettings()
                 .setRotation(rotation).setRandom(random);
+
         if (processors.isPresent()) {
             for (StructureProcessor processor : processors.get().value().list()) {
                 settings.addProcessor(processor);
             }
         }
+
+        // The selected biome material is now applied to every compatible block
+        // in the NBT, not merely used to choose a material-specific template.
+        if (!selected.material().isEmpty()) {
+            settings.addProcessor(new GroundMaterialProcessor(
+                    selected.material(), isWoodCategory()
+            ));
+        }
+
         return template.placeInWorld(level, position, position, settings, random, 3);
     }
 
@@ -98,6 +108,11 @@ public record GroundObjectFeature(
         Map<String, Integer> materialWeights = isWoodCategory()
                 ? EcohavenGroundFeatureProfiles.woodWeightsFor(biome)
                 : EcohavenRockMaterialProfiles.weightsFor(biome);
+
+        // Wood objects only belong in biomes whose tree profile defines a
+        // wood palette. This prevents generic oak templates leaking into
+        // unrelated biomes that have no configured tree family.
+        if (isWoodCategory() && materialWeights.isEmpty()) return null;
 
         boolean hasApplicableGeneral = templates.stream().anyMatch(choice ->
                 choice.material().isEmpty() && appliesToBiome(choice, biomeId));
@@ -111,7 +126,9 @@ public record GroundObjectFeature(
         String material = "";
         if (!eligible.isEmpty()) {
             int total = 0;
-            for (Map.Entry<String, Integer> entry : eligible) total = Math.addExact(total, entry.getValue());
+            for (Map.Entry<String, Integer> entry : eligible) {
+                total = Math.addExact(total, entry.getValue());
+            }
             int roll = random.nextInt(total);
             for (Map.Entry<String, Integer> entry : eligible) {
                 roll -= entry.getValue();
@@ -127,7 +144,9 @@ public record GroundObjectFeature(
         List<TemplateChoice> resolved = resolveForBiomeAndMaterial(biomeId, material);
         if (resolved.isEmpty()) return null;
         int totalWeight = 0;
-        for (TemplateChoice choice : resolved) totalWeight = Math.addExact(totalWeight, choice.weight());
+        for (TemplateChoice choice : resolved) {
+            totalWeight = Math.addExact(totalWeight, choice.weight());
+        }
         int roll = random.nextInt(totalWeight);
         for (TemplateChoice choice : resolved) {
             roll -= choice.weight();
@@ -190,12 +209,18 @@ public record GroundObjectFeature(
                 ).apply(instance, TemplateChoice::new));
 
         public TemplateChoice {
-            if (family == null || family.isBlank()) throw new IllegalArgumentException("Ground-object family cannot be blank");
+            if (family == null || family.isBlank()) {
+                throw new IllegalArgumentException("Ground-object family cannot be blank");
+            }
             if (material == null) material = "";
             if (biome == null) biome = "";
-            if (variant < 1 || variant == 100) throw new IllegalArgumentException(
-                    "Ground-object variant must be 01-99 or 101+: " + variant);
-            if (template == null || weight < 1) throw new IllegalArgumentException("Invalid ground-object template entry");
+            if (variant < 1 || variant == 100) {
+                throw new IllegalArgumentException(
+                        "Ground-object variant must be 01-99 or 101+: " + variant);
+            }
+            if (template == null || weight < 1) {
+                throw new IllegalArgumentException("Invalid ground-object template entry");
+            }
         }
     }
 }

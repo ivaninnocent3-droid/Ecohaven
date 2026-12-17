@@ -17,6 +17,7 @@ import net.minecraft.world.level.levelgen.placement.CountPlacement;
 import net.minecraft.world.level.levelgen.placement.InSquarePlacement;
 import net.minecraft.world.level.levelgen.placement.OffsetPlacement;
 import net.minecraft.world.level.levelgen.placement.PlacedFeature;
+import net.minecraft.world.level.levelgen.placement.RarityFilter;
 
 public class EcohavenWorldPlacedFeatures {
 
@@ -42,13 +43,13 @@ public class EcohavenWorldPlacedFeatures {
                             BlockPredicate.wouldSurvive(tree.groundCheck()))));
         }
 
-        // One shared placement per object category. The feature chooses the
-        // material and biome-specific design from the current biome at runtime.
+        // Each ground-object category gets one rare attempt over several
+        // chunks. This replaces the old 1-3 attempts in every single chunk.
         for (EcohavenGroundFeatureProfiles.Category category : EcohavenGroundFeatureProfiles.categories()) {
             PlacementUtils.register(context,
                     EcohavenGroundFeatureProfiles.placedFeatureKey(category.id()),
                     features.getOrThrow(EcohavenGroundFeatureProfiles.featureKey(category.id())),
-                    CountPlacement.of(category.attemptsPerChunk()),
+                    RarityFilter.onAverageOnceEvery(category.averageChunksBetweenAttempts()),
                     InSquarePlacement.spread(), PlacementUtils.HEIGHTMAP_OCEAN_FLOOR,
                     BiomeFilter.biome(),
                     BlockPredicateFilter.forPredicate(BlockPredicate.allOf(
