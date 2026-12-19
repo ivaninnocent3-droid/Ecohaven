@@ -72,7 +72,8 @@ public final class PlantSpeciesRegistry {
                     Blocks.SHORT_GRASS,
                     PlantRole.GROUND_COVER,
                     PlantGrowthForm.SINGLE_BLOCK,
-                    35, 0.45F, 0.45F, 0.50F, 0.08F
+                    35, 0.45F, 0.45F, 0.50F, 0.08F,
+                    PlantNiche.grass(0.50F)
             );
 
     public static final PlantSpecies TALL_GRASS =
@@ -80,8 +81,9 @@ public final class PlantSpeciesRegistry {
                     "tall_grass",
                     Blocks.TALL_GRASS,
                     PlantRole.GROUND_COVER,
-                    PlantGrowthForm.SINGLE_BLOCK,
-                    20, 0.35F, 0.40F, 0.50F, 0.06F
+                    PlantGrowthForm.DOUBLE_BLOCK,
+                    20, 0.35F, 0.40F, 0.50F, 0.06F,
+                    PlantNiche.grass(0.50F).withSlope(0.45F).withEdge(0.5F).withShelter(0.5F).withLush(0.6F)
             );
 
     public static final PlantSpecies DANDELION =
@@ -90,7 +92,8 @@ public final class PlantSpeciesRegistry {
                     Blocks.DANDELION,
                     PlantRole.GROUND_COVER,
                     PlantGrowthForm.SINGLE_BLOCK,
-                    8, 0.30F, 0.35F, 0.65F, 0.025F
+                    8, 0.30F, 0.35F, 0.65F, 0.025F,
+                    PlantNiche.flower(0.50F, 0.75F)
             );
 
     public static final PlantSpecies POPPY =
@@ -99,7 +102,8 @@ public final class PlantSpeciesRegistry {
                     Blocks.POPPY,
                     PlantRole.GROUND_COVER,
                     PlantGrowthForm.SINGLE_BLOCK,
-                    7, 0.30F, 0.40F, 0.65F, 0.025F
+                    7, 0.30F, 0.40F, 0.65F, 0.025F,
+                    PlantNiche.flower(0.55F, 0.50F)
             );
 
     public static final PlantSpecies OXEYE_DAISY =
@@ -108,7 +112,8 @@ public final class PlantSpeciesRegistry {
                     Blocks.OXEYE_DAISY,
                     PlantRole.GROUND_COVER,
                     PlantGrowthForm.SINGLE_BLOCK,
-                    5, 0.35F, 0.45F, 0.60F, 0.02F
+                    5, 0.35F, 0.45F, 0.60F, 0.02F,
+                    PlantNiche.flower(0.45F, 0.55F)
             );
 
     // ------------------------------------------------------------
@@ -121,7 +126,8 @@ public final class PlantSpeciesRegistry {
                     Blocks.FERN,
                     PlantRole.UNDERSTORY,
                     PlantGrowthForm.SINGLE_BLOCK,
-                    18, 0.80F, 0.65F, 0.30F, 0.07F
+                    18, 0.80F, 0.65F, 0.30F, 0.07F,
+                    PlantNiche.fern(0.35F)
             );
 
     public static final PlantSpecies LARGE_FERN =
@@ -130,7 +136,8 @@ public final class PlantSpeciesRegistry {
                     Blocks.LARGE_FERN,
                     PlantRole.UNDERSTORY,
                     PlantGrowthForm.DOUBLE_BLOCK,
-                    6, 0.90F, 0.70F, 0.25F, 0.035F
+                    6, 0.90F, 0.70F, 0.25F, 0.035F,
+                    PlantNiche.fern(0.35F).withSlope(0.45F).withLush(0.4F)
             );
 
     // ------------------------------------------------------------
@@ -143,7 +150,8 @@ public final class PlantSpeciesRegistry {
                     Blocks.BLUE_ORCHID,
                     PlantRole.SPECIAL,
                     PlantGrowthForm.SINGLE_BLOCK,
-                    5, 0.65F, 0.90F, 0.25F, 0.015F
+                    5, 0.65F, 0.90F, 0.25F, 0.015F,
+                    PlantNiche.flower(0.75F, 0.20F).withGround(GroundType.MUD, 1.5F).withEdge(0.0F)
             );
 
     public static final PlantSpecies ALLIUM =
@@ -152,7 +160,8 @@ public final class PlantSpeciesRegistry {
                     Blocks.ALLIUM,
                     PlantRole.SPECIAL,
                     PlantGrowthForm.SINGLE_BLOCK,
-                    5, 0.30F, 0.40F, 0.60F, 0.015F
+                    5, 0.30F, 0.40F, 0.60F, 0.015F,
+                    PlantNiche.flower(0.55F, 0.45F)
             );
 
     public static final PlantSpecies CORNFLOWER =
@@ -161,7 +170,8 @@ public final class PlantSpeciesRegistry {
                     Blocks.CORNFLOWER,
                     PlantRole.SPECIAL,
                     PlantGrowthForm.SINGLE_BLOCK,
-                    5, 0.30F, 0.40F, 0.70F, 0.015F
+                    5, 0.30F, 0.40F, 0.70F, 0.015F,
+                    PlantNiche.flower(0.45F, 0.85F)
             );
 
     public static final PlantSpecies LILY_OF_THE_VALLEY =
@@ -170,7 +180,8 @@ public final class PlantSpeciesRegistry {
                     Blocks.LILY_OF_THE_VALLEY,
                     PlantRole.SPECIAL,
                     PlantGrowthForm.SINGLE_BLOCK,
-                    4, 0.55F, 0.55F, 0.40F, 0.012F
+                    4, 0.55F, 0.55F, 0.40F, 0.012F,
+                    PlantNiche.flower(0.40F, 0.40F).withEdge(0.6F).withShelter(0.3F).withGround(GroundType.PODZOL, 1.0F).withGround(GroundType.MOSS, 0.8F)
             );
 
     // ------------------------------------------------------------
@@ -183,7 +194,8 @@ public final class PlantSpeciesRegistry {
                     Blocks.SUNFLOWER,
                     PlantRole.SPECIAL,
                     PlantGrowthForm.DOUBLE_BLOCK,
-                    7, 0.20F, 0.40F, 0.90F, 0.015F
+                    7, 0.20F, 0.40F, 0.90F, 0.015F,
+                    PlantNiche.tallFlower(0.65F, -0.3F).withShelter(0.0F)
             );
 
     public static final PlantSpecies LILAC =
@@ -192,7 +204,8 @@ public final class PlantSpeciesRegistry {
                     Blocks.LILAC,
                     PlantRole.SPECIAL,
                     PlantGrowthForm.DOUBLE_BLOCK,
-                    5, 0.40F, 0.50F, 0.55F, 0.012F
+                    5, 0.40F, 0.50F, 0.55F, 0.012F,
+                    PlantNiche.tallFlower(0.50F, 0.7F)
             );
 
     public static final PlantSpecies ROSE_BUSH =
@@ -201,7 +214,8 @@ public final class PlantSpeciesRegistry {
                     Blocks.ROSE_BUSH,
                     PlantRole.SPECIAL,
                     PlantGrowthForm.DOUBLE_BLOCK,
-                    5, 0.35F, 0.45F, 0.60F, 0.012F
+                    5, 0.35F, 0.45F, 0.60F, 0.012F,
+                    PlantNiche.tallFlower(0.55F, 0.8F)
             );
 
     public static final PlantSpecies PEONY =
@@ -210,7 +224,8 @@ public final class PlantSpeciesRegistry {
                     Blocks.PEONY,
                     PlantRole.SPECIAL,
                     PlantGrowthForm.DOUBLE_BLOCK,
-                    5, 0.40F, 0.50F, 0.55F, 0.012F
+                    5, 0.40F, 0.50F, 0.55F, 0.012F,
+                    PlantNiche.tallFlower(0.50F, 0.6F)
             );
     public static final PlantSpecies WILDFLOWERS =
         new PlantSpecies(
@@ -218,6 +233,7 @@ public final class PlantSpeciesRegistry {
                 Blocks.WILDFLOWERS,
                 PlantRole.SPECIAL,
                 PlantGrowthForm.SINGLE_BLOCK,
-                4, 0.45F, 0.50F, 0.55F, 0.015F
+                4, 0.45F, 0.50F, 0.55F, 0.015F,
+                    PlantNiche.flower(0.50F, 0.60F).withEdge(0.4F)
         );
 }

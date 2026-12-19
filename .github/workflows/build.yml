@@ -3,14 +3,9 @@
 # certain platforms or Java versions, and provides a first line of defence
 # against bad commits.
 #
-# Ecohaven depends on com.innspectre.ecology:ecology:<ecology_version>
-# (gradle.properties), read from the local Maven repository until Ecology is
-# released on Modrinth. So Ecology's main branch is checked out next to it,
-# published to this runner's ~/.m2 with publishToMavenLocal, then Ecohaven is
-# built. If Ecology's version on main differs from ecology_version, the
-# Ecohaven build fails with "Could not find com.innspectre.ecology:ecology".
-#   $GITHUB_WORKSPACE/Ecohaven
-#   $GITHUB_WORKSPACE/Ecology
+# Ecohaven is standalone: Ecology is an optional companion mod that is only
+# added to local dev runs (ecology_in_dev in gradle.properties). CI turns that
+# off, so it needs neither Ecology's repository nor the local Maven repository.
 
 name: build
 on: [pull_request, push]
@@ -19,33 +14,21 @@ jobs:
   build:
     runs-on: ubuntu-24.04
     steps:
-      - name: checkout ecohaven
+      - name: checkout repository
         uses: actions/checkout@v6
-        with:
-          path: Ecohaven
-      - name: checkout ecology
-        uses: actions/checkout@v6
-        with:
-          repository: ivaninnocent3-droid/Ecology
-          ref: main
-          path: Ecology
-      - name: validate gradle wrappers
+      - name: validate gradle wrapper
         uses: gradle/actions/wrapper-validation@v6
       - name: setup jdk
         uses: actions/setup-java@v5
         with:
           java-version: '25'
           distribution: 'microsoft'
-      - name: make gradle wrappers executable
-        run: chmod +x Ecohaven/gradlew Ecology/gradlew
-      - name: build and publish ecology locally
-        working-directory: Ecology
-        run: ./gradlew build publishToMavenLocal
-      - name: build ecohaven
-        working-directory: Ecohaven
-        run: ./gradlew build
+      - name: make gradle wrapper executable
+        run: chmod +x ./gradlew
+      - name: build
+        run: ./gradlew build -Pecology_in_dev=false
       - name: capture build artifacts
         uses: actions/upload-artifact@v7
         with:
           name: Artifacts
-          path: Ecohaven/build/libs/
+          path: build/libs/

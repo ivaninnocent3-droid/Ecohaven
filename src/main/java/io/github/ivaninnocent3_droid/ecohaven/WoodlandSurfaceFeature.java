@@ -65,10 +65,8 @@ public final class WoodlandSurfaceFeature implements Feature {
         Block patchedGrass = EcologyBlocks.patchedGrass();
 
         if (patchedGrass == null) {
-            Ecohaven.LOGGER.error(
-                    "Could not find ecology:patched_grass. " +
-                    "Check the ecology dependency."
-            );
+            // Ecology (optional) is not installed: forest floors keep their
+            // vanilla grass. Ecohaven.onInitialize logs this once.
             return false;
         }
 

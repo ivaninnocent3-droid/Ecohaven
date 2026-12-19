@@ -221,6 +221,20 @@ public final class VegetationGrowth {
             return;
         }
 
+        // Same spot rules as world generation: the plant only takes where
+        // the target suits it (slope, altitude, moisture, ground…), with
+        // probability = its suitability there.
+        BlockPos groundPos = plantPos.below();
+        GroundType ground = GroundType.of(level.getBlockState(groundPos));
+        if (ground == null) {
+            return;
+        }
+        VegetationEnvironment spot =
+                VegetationEnvironment.Probe.runtime(level).measure(groundPos, ground);
+        if (random.nextFloat() >= PlantSuitability.of(sourceSpecies, spot)) {
+            return;
+        }
+
         // Same patched-grass flower rate as world generation.
         if (!profile.rollPatchedGrassFlower(
                 sourceSpecies,

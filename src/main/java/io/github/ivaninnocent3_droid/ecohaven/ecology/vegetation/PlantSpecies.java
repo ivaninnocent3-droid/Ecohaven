@@ -2,6 +2,7 @@ package io.github.ivaninnocent3_droid.ecohaven.ecology.vegetation;
 
 import net.minecraft.tags.BlockTags;
 import net.minecraft.world.level.block.Block;
+import net.minecraft.world.level.block.DoublePlantBlock;
 
 import java.util.Objects;
 
@@ -17,6 +18,7 @@ public final class PlantSpecies {
     private final float moisturePreference;
     private final float exposurePreference;
     private final float spreadChance;
+    private final PlantNiche niche;
 
     public PlantSpecies(
             String id,
@@ -27,7 +29,8 @@ public final class PlantSpecies {
             float shadeTolerance,
             float moisturePreference,
             float exposurePreference,
-            float spreadChance
+            float spreadChance,
+            PlantNiche niche
     ) {
         this.id = Objects.requireNonNull(id, "id");
         this.block = Objects.requireNonNull(block, "block");
@@ -47,6 +50,12 @@ public final class PlantSpecies {
             );
         }
 
+        if ((block instanceof DoublePlantBlock) != (growthForm == PlantGrowthForm.DOUBLE_BLOCK)) {
+            throw new IllegalArgumentException(
+                    id + ": growthForm must be DOUBLE_BLOCK exactly when the block is a double plant"
+            );
+        }
+
         validateRange(shadeTolerance, "shadeTolerance");
         validateRange(moisturePreference, "moisturePreference");
         validateRange(exposurePreference, "exposurePreference");
@@ -57,6 +66,7 @@ public final class PlantSpecies {
         this.moisturePreference = moisturePreference;
         this.exposurePreference = exposurePreference;
         this.spreadChance = spreadChance;
+        this.niche = Objects.requireNonNull(niche, "niche");
     }
 
     private static void validateRange(float value, String name) {
@@ -110,5 +120,10 @@ public final class PlantSpecies {
 
     public float spreadChance() {
         return spreadChance;
+    }
+
+    /** Slope, altitude, warmth, forest edge, shelter and ground preferences. */
+    public PlantNiche niche() {
+        return niche;
     }
 }

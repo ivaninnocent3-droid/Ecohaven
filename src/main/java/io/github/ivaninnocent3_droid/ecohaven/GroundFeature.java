@@ -21,6 +21,8 @@ import net.minecraft.world.level.levelgen.Heightmap;
 import net.minecraft.world.level.levelgen.feature.Feature;
 import net.minecraft.world.level.levelgen.placement.PlacedFeature;
 
+import io.github.ivaninnocent3_droid.ecohaven.ecology.vegetation.Lushness;
+
 /**
  * Generates small biome-aware details on suitable ground surfaces.
  *
@@ -85,7 +87,13 @@ public final class GroundFeature implements Feature {
         // biome filter), kept with probability attempts / max attempts so
         // every biome keeps its configured density. Using the origin's
         // profile made whole chunks follow one biome at biome borders.
-        int maxAttempts = GroundFeatureProfiles.maxAttemptsPerChunk();
+        //
+        // Large-scale lushness then scales each detail: living ones (moss,
+        // mushrooms, orchids, clearings, thickets) 0.6 … 1.4×, bare soil
+        // patches the reverse (1.4 … 0.6×); mud and clay follow water only.
+        // The loop has room for the 1.4× maximum.
+        int maxAttempts = (int) Math.ceil(GroundFeatureProfiles.maxAttemptsPerChunk() * MAX_LUSH_FACTOR);
+        long seed = level.getSeed();
         for (int attempt = 0; attempt < maxAttempts; attempt++) {
             int x = startX + random.nextInt(16);
             int z = startZ + random.nextInt(16);
@@ -96,19 +104,19 @@ public final class GroundFeature implements Feature {
             GroundFeatureProfiles.Profile profile = biomeKey.isEmpty()
                     ? null
                     : GroundFeatureProfiles.profileFor(biomeKey.get());
-            if (profile == null || profile.totalWeight() == 0
-                    || random.nextInt(maxAttempts) >= profile.attemptsPerChunk()) {
+            if (profile == null || profile.totalWeight() == 0) {
+                continue;
+            }
+
+            Detail detail = chooseDetail(profile, random);
+            float keep = profile.attemptsPerChunk() * lushFactor(detail, Lushness.at(seed, x, z));
+            if (random.nextFloat() * maxAttempts >= keep) {
                 continue;
             }
 
             BlockState ground = level.getBlockState(groundPos);
 
             if (!isSuitableGround(ground) || !level.getBlockState(groundPos.above()).isAir()) {
-                continue;
-            }
-
-            Detail detail = chooseDetail(profile, random);
-            if (detail == null) {
                 continue;
             }
 
@@ -125,6 +133,18 @@ public final class GroundFeature implements Feature {
         }
 
         return changed;
+    }
+
+    private static final float MAX_LUSH_FACTOR = 1.4F;
+
+    /** Density factor for a detail at this lushness (1 at average lushness). */
+    private static float lushFactor(Detail detail, float lushness) {
+        float swing = (MAX_LUSH_FACTOR - 1.0F) * (2.0F * lushness - 1.0F);
+        return switch (detail) {
+            case SOIL -> 1.0F - swing;
+            case MUD, CLAY -> 1.0F;
+            default -> 1.0F + swing;
+        };
     }
 
     private static Detail chooseDetail(

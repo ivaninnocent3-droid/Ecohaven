@@ -1,6 +1,6 @@
 package io.github.ivaninnocent3_droid.ecohaven.ecology.vegetation;
 
-import com.innspectre.ecology.data.ProfileTable;
+import io.github.ivaninnocent3_droid.ecohaven.data.ProfileTable;
 import io.github.ivaninnocent3_droid.ecohaven.Ecohaven;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.resources.Identifier;

@@ -7,6 +7,7 @@ import java.util.TreeMap;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
+import io.github.ivaninnocent3_droid.ecohaven.ecology.vegetation.Lushness;
 import net.fabricmc.fabric.api.command.v2.CommandRegistrationCallback;
 import net.fabricmc.loader.api.FabricLoader;
 import net.minecraft.commands.CommandSourceStack;
@@ -26,7 +27,8 @@ import net.minecraft.world.level.levelgen.structure.templatesystem.StructureTemp
 import net.minecraft.world.level.levelgen.structure.templatesystem.StructureTemplateManager;
 
 /**
- * Development-only {@code /ecohaven gallery}: lays out every Ecohaven
+ * Development-only {@code /ecohaven lushness} (prints the large-scale
+ * lushness at the player) and {@code /ecohaven gallery}: lays out every Ecohaven
  * structure template in a grid at the player's feet, each with a structure
  * block in SAVE mode already set to its name, position and size, so a design
  * can be edited in place and re-saved with one click.
@@ -62,7 +64,21 @@ public final class GalleryCommand {
                 dispatcher.register(Commands.literal("ecohaven")
                         .requires(Commands.hasPermission(Commands.LEVEL_GAMEMASTERS))
                         .then(Commands.literal("gallery")
-                                .executes(context -> build(context.getSource())))));
+                                .executes(context -> build(context.getSource())))
+                        .then(Commands.literal("lushness")
+                                .executes(context -> lushness(context.getSource())))));
+    }
+
+    /** Dev-only {@code /ecohaven lushness}: the large-scale lushness here. */
+    private static int lushness(CommandSourceStack source) {
+        BlockPos pos = BlockPos.containing(source.getPosition());
+        float value = Lushness.at(source.getLevel().getSeed(), pos.getX(), pos.getZ());
+        String label = value < 0.25F ? "sparse" : value < 0.45F ? "fairly sparse"
+                : value <= 0.55F ? "average" : value <= 0.75F ? "fairly lush" : "lush";
+        source.sendSuccess(() -> Component.literal(String.format(
+                "Lushness at %d, %d: %.2f (%s); plant density x%.2f",
+                pos.getX(), pos.getZ(), value, label, Lushness.density(value))), false);
+        return 1;
     }
 
     private static int build(CommandSourceStack source) {

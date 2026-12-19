@@ -20,11 +20,14 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
 import net.fabricmc.fabric.api.event.lifecycle.v1.ServerLifecycleEvents;
+import net.fabricmc.loader.api.FabricLoader;
 import net.minecraft.world.level.biome.Biome;
 
 public class Ecohaven implements ModInitializer {
     public static final String MOD_ID = "ecohaven";
     public static final Logger LOGGER = LoggerFactory.getLogger(MOD_ID);
+    /** Optional companion mod: adds patched grass, used for forest floors when present. */
+    public static final String ECOLOGY_ID = "ecology";
 
     /**
      * Start the game with -Decohaven.debugBiomeFeatures=true to log every
@@ -76,13 +79,16 @@ public class Ecohaven implements ModInitializer {
     @Override
     public void onInitialize() {
         LOGGER.info("Ecohaven initialised.");
+        if (!FabricLoader.getInstance().isModLoaded(ECOLOGY_ID)) {
+            LOGGER.info("Ecology not installed: forest floors keep their vanilla grass.");
+        }
 
         if (DEBUG_BIOME_FEATURES) {
             ServerLifecycleEvents.SERVER_STARTED.register(Ecohaven::logBiomeFeatures);
         }
 
         EcohavenData.register();
-        GalleryCommand.register(); // dev only: /ecohaven gallery
+        GalleryCommand.register(); // dev only: /ecohaven gallery, /ecohaven lushness
 
         WoodlandSurfaceFeature.register();
         VegetationFeature.register();

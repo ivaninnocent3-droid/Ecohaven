@@ -4,7 +4,7 @@ plugins {
 }
 
 repositories {
-	// Ecology during development: published from ../Ecology with
+	// Optional Ecology in the dev runs: published from ../Ecology with
 	// 'gradlew publishToMavenLocal'. Restricted to Ecology's group so
 	// nothing else is ever picked up from ~/.m2.
 	exclusiveContent {
@@ -39,9 +39,14 @@ dependencies {
 	// Fabric API. This is technically optional, but you probably want it anyway.
 	implementation "net.fabricmc.fabric-api:fabric-api:${project.fabric_api_version}"
 
-	// Ecology (version in gradle.properties). Publish it locally first:
-	// in ../Ecology run 'gradlew publishToMavenLocal'.
-	implementation "com.innspectre.ecology:ecology:${project.ecology_version}"
+	// Ecology is optional: Ecohaven does not compile against it (patched
+	// grass is looked up by id). It is only added to the dev runs
+	// (runClient/runServer) so both mods can be tested together. Publish it
+	// first with 'gradlew publishToMavenLocal' in ../Ecology, or turn it off
+	// with -Pecology_in_dev=false (CI does) to test Ecohaven alone.
+	if (project.ecology_in_dev.toBoolean()) {
+		localRuntime "com.innspectre.ecology:ecology:${project.ecology_version}"
+	}
 }
 processResources {
     exclude '.cache/**'

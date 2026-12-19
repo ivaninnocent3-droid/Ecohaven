@@ -4,7 +4,7 @@ import io.github.ivaninnocent3_droid.ecohaven.ecology.vegetation.BiomeVegetation
 
 /**
  * Registers datapack reload listeners for Ecohaven's runtime profile tables
- * (Ecology's ProfileTable: built-in Java defaults, overridable per key).
+ * (`data/ProfileTable`, a copy of Ecology's: built-in Java defaults, overridable per key).
  *
  * <pre>
  * data/&lt;ns&gt;/ecohaven/vegetation_profiles/*.json    keyed by "biome"

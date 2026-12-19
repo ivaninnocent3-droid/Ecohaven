@@ -1,6 +1,6 @@
 # **Complete project architecture and code walkthrough**
 
-*Last checked against the source: 17 December 2026 (Ecohaven `d995016`, Ecology `aed6aeb`), plus the uncommitted fixes made the same day (including feature ordering, ground-object recolouring, grove trees, the shelter tick changes, population limits, datapack profiles and fox predation).*
+*Last checked against the source: 17 December 2026 (Ecohaven `d995016`, Ecology `aed6aeb`), plus the uncommitted fixes made the same day (including feature ordering, ground-object recolouring, grove trees, the shelter tick changes, population limits, datapack profiles and fox predation). Updated 18 December 2026: Ecohaven no longer requires Ecology (section 6, "Dependency between the projects"), and plant selection responds to terrain, climate, ground, forest edges and shelter (3.7, 3.10), plus a large-scale lushness noise (3.10a) that also scales ground details (3.15).*
 
 The two mods form two complementary parts of the same ecosystem project:
 
@@ -9,7 +9,7 @@ The two mods form two complementary parts of the same ecosystem project:
 - [**Ecohaven**](https://github.com/ivaninnocent3-droid/Ecohaven) controls the environment: tree distribution, woodland ground cover, biome-specific vegetation, ground objects such as fallen logs and rocks, small ground details, world-generation features and vegetation growth after world generation.
     
 
-They are separate Fabric mods, but Ecohaven declares Ecology as a required dependency. That gives the project a useful separation of responsibilities: one mod governs the animals, the other governs the landscapes they inhabit.
+They are separate Fabric mods, and each runs on its own: Ecology is an optional companion for Ecohaven (it adds the patched grass that Ecohaven lays on forest floors). That gives the project a useful separation of responsibilities: one mod governs the animals, the other governs the landscapes they inhabit.
 
 This document distinguishes between **implemented code**, **behaviour that the code is designed to produce**, and **ideas in the wider world-generation plan that have not yet been implemented**. That distinction matters because the plans include much larger features—continents, toroidal worlds and progression—that should not be mistaken for existing code.
 
@@ -67,7 +67,7 @@ Game engine, registries, world, entities, events and data generation
 
 Animals live, feed, breed and react to the habitats generated and maintained by the world systems.
 
-A key architectural point is that these are not one large mod with two folders. Each has its own entrypoint, metadata, registries and lifecycle. Fabric loads them independently, while the dependency declaration ensures Ecology is available when Ecohaven is installed.
+A key architectural point is that these are not one large mod with two folders. Each has its own entrypoint, metadata, registries and lifecycle. Fabric loads them independently, and either can be installed without the other.
 
 ## **2. Ecology — animal behaviour and survival**
 
@@ -1099,7 +1099,7 @@ Within one biome the order is fixed, because one modification adds every step:
 
 Vegetation is keyed on `BiomeVegetationProfiles` rather than on tree profiles. Biomes that keep their vanilla trees, such as dark forest and old-growth birch forest, still receive Ecohaven vegetation and the woodland surface.
 
-**Datapack profiles.** Ecohaven's runtime profiles use Ecology's `ProfileTable` (2.11a). They're registered by `EcohavenData`, and the Java tables are the defaults:
+**Datapack profiles.** Ecohaven's runtime profiles use its own copy of Ecology's `ProfileTable` (2.11a), `ecohaven/data/ProfileTable.java`, so it doesn't need Ecology's classes. Keep the two copies in step. They're registered by `EcohavenData`, and the Java tables are the defaults:
 
 |Directory (under `data/<namespace>/`)|Key|Fields|
 |---|---|---|
@@ -1389,8 +1389,32 @@ A species contains:
 |Moisture preference|Preferred moisture value|
 |Exposure preference|Preferred exposure value|
 |Spread chance|Chance of spreading from an existing plant|
+|Niche|`PlantNiche`: slope tolerance, altitude tolerance, warmth preference, forest-edge affinity, shelter affinity, ground-type factors, lushness affinity|
 
-The constructor validates the numerical values, requiring the preferences and spread chance to be finite values between zero and one.
+The constructor validates the numerical values, requiring the preferences and spread chance to be finite values between zero and one. It also checks that the growth form is `DOUBLE_BLOCK` exactly when the block is a vanilla double plant. That check caught tall grass, which was registered as single-block and so generated as a lone lower half.
+
+**Niche** (`PlantNiche`, validated record):
+
+|Field|Range|Effect|
+|---|---|---|
+|`slopeTolerance`|0–1|No penalty up to it; fades to 0 halfway from it to 1|
+|`altitudeTolerance`|0–1|Same, for altitude|
+|`warmthPreference`|0–1|Soft factor 0.4–1 (the biome profile already picks the species list)|
+|`edgeAffinity`|−1–1|× (1 + affinity × edge), at least 0.1|
+|`shelterAffinity`|−1–1|× (1 + affinity × shelter), at least 0.1|
+|`groundAffinity`|0–4 per `GroundType`|× factor for the ground block (missing = 1)|
+|`lushAffinity`|−1–1|× (1 + affinity × (2 × lushness − 1)), at least 0.1: positive gains in lush areas, negative in sparse ones; 1 at average lushness|
+
+Presets:
+
+|Preset|Slope|Altitude|Edge|Shelter|Lush|Ground factors (others 1)|
+|---|---|---|---|---|---|---|
+|`grass(warmth)`|.85|.85|0|0|−.3|dirt .8, coarse .7, podzol .6, moss .6, mud .7|
+|`fern(warmth)`|.80|.60|−.2|.6|.2|coarse .6, podzol 1.4, moss 1.3|
+|`flower(warmth, altitude)`|.50|given|.2|0|.5|dirt .6, coarse .3, podzol .3, moss .4, mud .3|
+|`tallFlower(warmth, edge)`|.30|.35|given|.2|.8|dirt .6, coarse .3, podzol .3, moss .3, mud .3|
+
+Overrides: tall grass lush .6, large fern lush .4 (`withLush`).
 
 **Plant roles**
 
@@ -1441,7 +1465,28 @@ The values below are the configured values in the order:
 |Peony|Special|5 / .40 / .50 / .55 / .012|
 |Wildflowers|Special|4 / .45 / .50 / .55 / .015|
 
-Large fern, sunflower, lilac, rose bush and peony use the double-block growth form. The other species use single-block placement.
+Tall grass, large fern, sunflower, lilac, rose bush and peony use the double-block growth form. The other species use single-block placement.
+
+Niches (warmth preference first):
+
+|Species|Niche|
+|---|---|
+|Short grass|`grass(.50)`|
+|Tall grass|`grass(.50)`, slope .45, edge .5, shelter .5 (grows up around boulders and logs, and at forest edges)|
+|Dandelion|`flower(.50, altitude .75)`|
+|Poppy|`flower(.55, .50)`|
+|Oxeye daisy|`flower(.45, .55)`|
+|Fern|`fern(.35)`|
+|Large fern|`fern(.35)`, slope .45|
+|Blue orchid|`flower(.75, .20)`, mud 1.5, edge 0|
+|Allium|`flower(.55, .45)`|
+|Cornflower|`flower(.45, .85)` (the high-ground flower)|
+|Lily of the valley|`flower(.40, .40)`, edge .6, shelter .3, podzol 1.0, moss .8|
+|Sunflower|`tallFlower(.65, edge −.3)`, shelter 0 (open fields)|
+|Lilac|`tallFlower(.50, edge .7)`|
+|Rose bush|`tallFlower(.55, edge .8)`|
+|Peony|`tallFlower(.50, edge .6)`|
+|Wildflowers|`flower(.50, .60)`, edge .4|
 
 Sunflowers appear in sunflower plains. Lilac, rose bush and peony appear in forest and flower forest.
 
@@ -1520,7 +1565,7 @@ This means the same placement algorithm can produce different plant communities 
 
 ### **3.10 Environmental plant selection**
 
-Relevant file: [`VegetationFeature.java`](https://github.com/ivaninnocent3-droid/Ecohaven/blob/main/src/main/java/io/github/ivaninnocent3_droid/ecohaven/ecology/vegetation/VegetationFeature.java).
+Relevant files: [`VegetationFeature.java`](https://github.com/ivaninnocent3-droid/Ecohaven/blob/main/src/main/java/io/github/ivaninnocent3_droid/ecohaven/ecology/vegetation/VegetationFeature.java), `VegetationEnvironment.java` (the measurements), `PlantSuitability.java` (the scoring), `PlantNiche.java`, `GroundType.java`.
 
 This is the main world-generation vegetation feature.
 
@@ -1528,69 +1573,76 @@ It does not simply choose a random plant from a list. It estimates the local env
 
 Each chunk runs three stages:
 
-1. **Normal vegetation:** `attemptsPerChunk` random positions. Each one needs suitable ground (grass, patched grass, dirt, podzol, coarse dirt or moss block) with air above. It then passes the profile's `smallPlantChance` roll before a species is selected.
-    
-   If the chosen species is a flower and the ground is patched grass, it must also pass a `patchedGrassFlowerChance` roll. This check is inside the shared placement method, so it applies equally to single plants, flower patches and spreading.
-    
-2. **Flower patch:** with a chance of `dominantPatchChance × 0.5`, one flower cluster is attempted (3.11).
-    
+1. **Normal vegetation:** `attemptsPerChunk × lushness density` random positions (density 0.5 sparse … 1 average … 1.4 lush, 3.10a).
+   - Each needs a `GroundType` block with air above: grass, patched grass, dirt, coarse dirt, podzol, moss block or mud. Mud is new; it is where the ground details' mud patches lie, near water.
+   - It must pass the profile's `smallPlantChance` roll.
+   - The spot is then measured, and a share of attempts is skipped on steep and high ground: `min(0.8, 0.5 × slope + 0.4 × altitude)`.
+   - A species is then drawn.
+   - If the chosen species is a flower and the ground is patched grass, it must also pass a `patchedGrassFlowerChance` roll. This check is inside the shared placement method, so it applies equally to single plants, flower patches and spreading.
+2. **Flower patch:** with a chance of `dominantPatchChance × 0.5 × (0.3 + 1.4 × lushness)`, one flower cluster is attempted (3.11).
 3. **Spreading:** see 3.13.
-    
 
-**Shade**
+**The spot** (`VegetationEnvironment`, measured once per spot by a `Probe`)
 
-The feature scans up to 12 blocks above the ground.
+During worldgen, terrain comes from the frozen `OCEAN_FLOOR_WG` heightmap, so trees and ground objects from earlier features never count as terrain. At runtime it comes from `MOTION_BLOCKING_NO_LEAVES`.
 
-- Leaves add two shade points.
-    
-- Logs add one.
-    
-- Fully light-blocking blocks add two.
-    
+|Value|How it is measured|
+|---|---|
+|Shade|Up to 12 blocks above: leaves 2 points, logs 1, fully light-blocking blocks 2; ÷ 8, at most 1|
+|Relief (−1…1)|(spot height − mean height of the 24 columns around it within 2) ÷ 2. Positive = ridge, negative = hollow|
+|Slope|Height range of those 24 columns and the spot ÷ 6, at most 1|
+|Altitude|(height − sea level − 24) ÷ 120, clamped 0…1: 0 up to y 87, 1 at y 207|
+|Warmth|The level's climate **temperature** noise at the spot (smooth across biome borders), mapped from −0.7…0.8 to 0…1, minus 0.25 × altitude|
+|Moisture|Water + 0.30 × (climate humidity − 0.5) + 0.20 × hollow depth + the ground's moisture (mud +.30, moss +.15, podzol +.05, coarse dirt −.10) + 0.05 × shelter; clamped 0…1|
+|Water (part of moisture)|For each column within 4 blocks, the first water at the ground's height (×1), 1 below (×.7) or 2 below (×.4), times closeness (1 − distance ÷ 5); total ÷ 5, at most 1. A bank just above a river is wet; one 3 blocks above it is not|
+|Exposure|0.5 + 0.4 × relief + 0.3 × altitude, clamped: flat lowland 0.5, ridges and mountains higher, hollows lower|
+|Forest edge|8 columns 5 blocks away; a column is covered when leaves lie 2–12 blocks above its terrain. An open spot (shade < .5) scores the covered share × 2; a shaded spot scores the open share × 2; at most 1. Uses block reads, because the leaf heightmaps may be missing in neighbouring chunks during worldgen|
+|Shelter (worldgen only)|Columns within 2 blocks with a solid, non-leaf, non-replaceable block 1–2 above the spot and above that column's terrain (fallen logs, rocks, stumps, trunks) ÷ 4, at most 1. 0 at runtime, where the heightmaps include objects|
+|Ground|`GroundType` of the block below|
+|Lushness|The large-scale lushness field at the column (3.10a)|
 
-The total is divided by 8 and clamped to a maximum of one.
+Before this change, "exposure" was the share of the 24 columns that were *higher* than the spot. That made hollows the most "exposed" spots and flat ground 0, so open-field species (sunflower, cornflower) were penalised on flat plains. It is now a proper ridge/hollow measure.
 
-**Moisture**
+**Weighted species selection** (`PlantSuitability`)
 
-The feature counts water blocks at ground level within a circular radius of four blocks. Eight or more water blocks gives full moisture (the count is divided by 8 and clamped to one). Water directly at the candidate location counts as fully moist.
-
-**Exposure**
-
-The feature samples the 24 surrounding columns within a radius of two blocks. Exposure is the fraction of those columns whose surface is higher than the candidate's.
-
-The resulting value represents a simple local terrain exposure preference, rather than a full climate or sunlight simulation.
-
-**Weighted species selection**
-
-For each species, the algorithm compares the local environment with its preferences.
-
-The basic preference calculation is:
+The basic preference match is:
 
 \[ \text{match}=\max(0,1-|\text{environment}-\text{preference}|) \]
 
-The species' shade, moisture, exposure and role suitability are multiplied together.
+Suitability = shade match × moisture match × exposure match × role × slope tolerance × altitude tolerance × warmth (0.4–1) × edge factor × shelter factor × ground factor × lushness factor (see the niche table in 3.7).
 
-That suitability then scales the species' base weight. The result is rounded, with a minimum of 1 for any species whose suitability is above zero.
-
-The feature makes two passes:
-
-1. Calculates the total selection weight.
-    
-2. Uses a random selection to choose a species from those weighted possibilities.
-    
-
-This means a plant with a high base weight can still become unlikely if the environment is unsuitable.
+Weight = base weight × suitability, as a float (no rounding). The species is drawn by weight from the profile's list. A plant with a high base weight can still become unlikely where the spot doesn't suit it.
 
 **Role suitability**
 
-The three roles also influence the selection:
-
 - Ground cover: `1 − 0.25 × shade` (somewhat less suitable as shade increases).
-    
 - Understory: `0.35 + 0.65 × shade` (more suitable as shade increases).
-    
 - Special flora: a neutral multiplier of 1, with its other preferences still applying.
-    
+
+### **3.10a Large-scale lushness**
+
+Relevant files: `Lushness.java`, plus its uses in `VegetationFeature`, `VegetationEnvironment`, `PlantSuitability` and `GroundFeature`.
+
+Spot measurements make two flat, open, dry spots in one biome identical however far apart they are. `Lushness` adds a smooth 0…1 field over the world that stands in for what a single spot can't show (soil quality, old fires, grazing, groundwater), so a large biome has lush stretches and sparse stretches.
+
+- Two 2D simplex octaves: 750-block base wavelength plus a 300-block detail octave at 0.4 amplitude, contrast 1.0, clamped. Seeded from the world seed (salted), so a world always looks the same. One shared instance, rebuilt when the seed changes.
+- Sampled over 40 000 × 40 000 blocks for three seeds: mean 0.50, about 14% of the land at each clamped end, otherwise even; lush stretches (> 0.6) average about 350 blocks along a straight line, so patches are roughly 300–500 blocks across.
+- The same strength in every biome (no per-biome setting yet, by choice).
+
+|Effect|Sparse (0)|Average (0.5)|Lush (1)|
+|---|---|---|---|
+|Vegetation attempts|× 0.5|× 1|× 1.4|
+|Flower-patch chance|× 0.3|× 1|× 1.7|
+|Species mix|short grass favoured|unchanged|flowers, tall flowers, tall grass favoured (`lushAffinity`)|
+|Living ground details (moss, mushroom, orchid, moss clearing, thicket)|× 0.6|× 1|× 1.4|
+|Bare soil patches (coarse dirt, podzol, rooted dirt)|× 1.4|× 1|× 0.6|
+|Mud and clay|unchanged (water-driven)|||
+
+Runtime spreading (4.2) uses the same field through suitability, so meadows stay meadows. Trees are not affected.
+
+The field is a plain 2D noise and doesn't know about wrapping worlds, so in a finite (Exotic Worlds / Ecoscape) world there can be a soft step at the seam (the climate factor has the same limitation).
+
+Dev-only `/ecohaven lushness` prints the value and plant-density factor at the player.
 
 ### **3.11 Flower patches**
 
@@ -1671,7 +1723,9 @@ Each attempt:
     
 4. Uses that species' configured spread chance.
     
-5. Attempts to place another instance of the same species.
+5. Keeps the attempt with probability = the species' suitability at the target spot (3.10), so plants don't spread up steep banks or onto ground they dislike.
+    
+6. Attempts to place another instance of the same species.
     
 
 This creates small local clusters and extends existing plant communities.
@@ -1852,6 +1906,8 @@ Ground details are single-block touches on the forest floor and in wetlands. The
 |Moss clearing|A ragged patch (radius 2–4) of moss blocks, 35% with moss carpet on top|Shade ≥ 0.6 at the centre. Converts soft soil, podzol and coarse dirt within 2 blocks of the centre's height|
 |Thicket|3–7 bushes within 2 blocks. Cold biomes (base temperature < 0.4): 65% sweet berry bushes (age 1–3), the rest bushes. Elsewhere: bush 55%, sweet berries 20%, firefly bush 12% (only near water), rose bush 8%, otherwise bush|A forest edge: shade ≤ 0.25 at the centre, and at least 2 of 8 samples 5 blocks away with shade ≥ 0.5|
 
+Large-scale lushness (3.10a) then scales each attempt by detail type: living details (moss, mushroom, orchid, moss clearing, thicket) 0.6–1.4×, soil patches the reverse (1.4–0.6×), mud and clay unchanged. The loop makes 1.4 × the maximum attempts, and the detail is chosen before the keep roll so its factor can apply; at average lushness every biome keeps its configured density.
+
 Profiles exist for forest, birch forest, flower forest, dappled forest, windswept forest, dark forest, old-growth birch forest, taiga, snowy taiga, both old-growth taigas, jungle, sparse jungle, swamp and mangrove swamp. The taiga profiles are new: small amounts of moss, mushrooms and soil, with thickets weighted highest. Clearings are weighted most in dark forest; thickets in flower forest and the taigas. Attempts were raised so the older details keep their density. Orchids only appear in jungles. Mud and clay are weighted most heavily in swamps and jungles.
 
 There is deliberately no stone detail. The loose stone slabs and mossy cobblestone it used to scatter were removed, so all stones now come from the ground-object NBT templates. Attempts per chunk were scaled down by the stone detail's old share of the weights, so the other details keep the same rate per chunk.
@@ -1938,7 +1994,7 @@ The code handles two possible leaf-litter positions:
 - Leaf litter is immediately above the heightmap surface.
     
 
-It also requires a local brightness of at least 4 at the destination. Flowers spreading onto patched grass must pass the same `patchedGrassFlowerChance` roll as at world generation.
+It also requires a local brightness of at least 4 at the destination, a `GroundType` block below it, and a roll against the species' suitability there (3.10, without shelter). Flowers spreading onto patched grass must pass the same `patchedGrassFlowerChance` roll as at world generation.
 
 The plant is not placed until its survival check succeeds.
 
@@ -2129,17 +2185,27 @@ Structure blocks save into the world (`run/saves/<world>/generated/ecohaven/stru
 
 ### **Dependency between the projects**
 
-Ecohaven depends on Ecology by Maven coordinates:
+Ecohaven is **standalone**. Ecology is optional: `fabric.mod.json` lists it under `suggests` (`"ecology": ">=1.0.0"`), not `depends`, and Ecohaven doesn't compile against it.
+
+- **Shared code**: the only class Ecohaven used, `ProfileTable`, is copied into `ecohaven/data/`.
+- **Patched grass** is looked up by id (`EcologyBlocks`). Without Ecology the lookup returns `null`:
+  - `WoodlandSurfaceFeature` places nothing, so forest floors keep vanilla grass (logged once at startup);
+  - every `isPatchedGrass` check is simply false.
+- **`ecology:forest_floor`** is Ecology's tag and is only read by the woodland surface, so Ecohaven doesn't ship it.
+
+For testing both together, the dev runs (`runClient`, `runServer`, `runDatagen`) load Ecology at runtime only:
 
 ```
-implementation "com.innspectre.ecology:ecology:${ecology_version}"   // gradle.properties: ecology_version=1.0.0
+if (project.ecology_in_dev.toBoolean()) {
+    localRuntime "com.innspectre.ecology:ecology:${ecology_version}"   // gradle.properties: ecology_version=1.0.0, ecology_in_dev=true
+}
 ```
 
-Until Ecology is released, it comes from the local Maven repository (`~/.m2`). In `../Ecology`, run `gradlew publishToMavenLocal` (also after every Ecology change that Ecohaven needs), then build Ecohaven. Ecohaven's `mavenLocal()` is restricted to Ecology's group, so nothing else is taken from `~/.m2`. The Modrinth Maven repository is already declared, restricted to `maven.modrinth`. Once Ecology is on Modrinth, the dependency becomes `maven.modrinth:<project slug>:<version>`, and the local step is only needed while changing both mods together.
+- **Where it comes from**: the local Maven repository (`~/.m2`); run `gradlew publishToMavenLocal` in `../Ecology` after changing it. `mavenLocal()` is restricted to Ecology's group.
+- **Testing Ecohaven alone**: pass `-Pecology_in_dev=false`.
+- **CI**: builds Ecohaven alone with that flag and checks out nothing else.
 
-CI checks out Ecology's `main` next to Ecohaven, runs `build publishToMavenLocal` there, then builds Ecohaven. If Ecology's version on `main` doesn't match `ecology_version`, the Ecohaven build fails with "Could not find com.innspectre.ecology:ecology".
-
-`fabric.mod.json` declares `"ecology": ">=1.0.0"`, so Ecology must also be installed when a player uses Ecohaven. When Ecohaven starts needing something new from Ecology, bump Ecology's version, publish it, and raise both `ecology_version` and this range.
+If Ecohaven ever needs Ecology's code directly, guard it with `FabricLoader.getInstance().isModLoaded(Ecohaven.ECOLOGY_ID)`, and keep the calls in a class that is only loaded when Ecology is present.
 
 ## **7. What is implemented versus what is still planned?**
 
@@ -2348,8 +2414,6 @@ No Ecology tick handler walks every loaded entity any more. Profiling with large
 
 - Ecology's data-generation entrypoint is still empty. That's harmless, and kept as a placeholder for future datagen.
     
-- Ecohaven depends on a local Ecology JAR path. That should become a proper Maven dependency (for example Modrinth's Maven) before release.
-    
 
 ## **9. The architecture to preserve going forward**
 
@@ -2419,7 +2483,7 @@ The next sensible steps are:
     
 3. Profile the periodic entity scans with large herds.
     
-4. Choose a published dependency for Ecology before release.
+4. Test Ecohaven both alone and with Ecology.
     
 
 Once those foundations are stable, expanding the species catalogue and moving on to terrain generation will be much safer.
