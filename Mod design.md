@@ -1,6 +1,6 @@
 # **Complete project architecture and code walkthrough**
 
-*Last checked against the source: 17 December 2026 (Ecohaven `d995016`, Ecology `aed6aeb`), plus the uncommitted fixes made the same day (including feature ordering, ground-object recolouring, grove trees, the shelter tick changes, population limits, datapack profiles and fox predation). Updated 18 December 2026: Ecohaven no longer requires Ecology (section 6, "Dependency between the projects"), and plant selection responds to terrain, climate, ground, forest edges and shelter (3.7, 3.10), plus a large-scale lushness noise (3.10a) that also scales ground details (3.15).*
+*Last checked against the source: 17 December 2026 (Ecohaven `d995016`, Ecology `aed6aeb`), plus the uncommitted fixes made the same day (including feature ordering, ground-object recolouring, grove trees, the shelter tick changes, population limits, datapack profiles and fox predation). Updated 18 December 2026: Ecohaven no longer requires Ecology (section 6, "Dependency between the projects"), and plant selection responds to terrain, climate, ground, forest edges and shelter (3.7, 3.10), plus a large-scale lushness noise (3.10a) that also scales ground details (3.15). Updated 20 December 2026: coastal zonation, with trees thinning towards exposed coasts and scrub in their place (3.15a).*
 
 The two mods form two complementary parts of the same ecosystem project:
 
@@ -1911,6 +1911,39 @@ Large-scale lushness (3.10a) then scales each attempt by detail type: living det
 Profiles exist for forest, birch forest, flower forest, dappled forest, windswept forest, dark forest, old-growth birch forest, taiga, snowy taiga, both old-growth taigas, jungle, sparse jungle, swamp and mangrove swamp. The taiga profiles are new: small amounts of moss, mushrooms and soil, with thickets weighted highest. Clearings are weighted most in dark forest; thickets in flower forest and the taigas. Attempts were raised so the older details keep their density. Orchids only appear in jungles. Mud and clay are weighted most heavily in swamps and jungles.
 
 There is deliberately no stone detail. The loose stone slabs and mossy cobblestone it used to scatter were removed, so all stones now come from the ground-object NBT templates. Attempts per chunk were scaled down by the stone detail's old share of the weights, so the other details keep the same rate per chunk.
+
+### **3.15a Coastal zonation**
+
+Relevant files: [`coast/CoastalExposure.java`](https://github.com/ivaninnocent3-droid/Ecohaven/blob/main/src/main/java/io/github/ivaninnocent3_droid/ecohaven/coast/CoastalExposure.java), [`coast/CoastalTreeFilter.java`](https://github.com/ivaninnocent3-droid/Ecohaven/blob/main/src/main/java/io/github/ivaninnocent3_droid/ecohaven/coast/CoastalTreeFilter.java) and [`coast/CoastalScrubFeature.java`](https://github.com/ivaninnocent3-droid/Ecohaven/blob/main/src/main/java/io/github/ivaninnocent3_droid/ecohaven/coast/CoastalScrubFeature.java).
+
+On real exposed coasts, salt spray and wind keep trees back from the sea. The first strip, about 10–30 m deep, is scrub, heath, bracken and grass. Behind it, trees come back small and wind-cut, and they reach full size further inland. Estuaries and sheltered inlets keep trees right down to the water. Ecohaven copies this on any terrain, using only the biome source.
+
+**Exposure.** `CoastalExposure` classifies biomes at sea level as ocean (`#minecraft:is_ocean`), shore (`#minecraft:is_beach` or stony shore) or land. Two measures follow from this:
+
+- **Openness** is the share of 16 rays, from the corners of a 16-block grid, that meet ocean within 96 blocks. It is interpolated between the corners. A straight open coast scores about 0.5 at the shoreline, while an estuary or a narrow inlet scores little. The exposure is `smoothstep(0.10, 0.40, openness)`.
+- **Distance** to the nearest ocean or shore biome is measured along 12 rays in 4-block steps, up to 64 blocks. It is only measured where the exposure is above zero. The band edges wander by up to ±5 blocks (8-block value noise), so they don't trace the biome border.
+
+The treeless **scrub band** is 24 × exposure blocks wide. Behind it, the **transition band** is 26 × exposure blocks wide. Biome lookups are memoised per thread, in direct-mapped tables keyed by biome cell and grid cell and rebuilt when the world's `RandomState` changes. An inland chunk costs four cached openness lookups.
+
+**Trees.** Every tree spawn now has two placed features with the same count, and both end with the placement modifier `ecohaven:coastal_tree`:
+
+- The normal one (`tree_placements/<id>`) keeps a spot with probability `treeFactor`. This is 0 in the scrub band, rises linearly through the transition band, and is 1 elsewhere. Inland it uses no randomness, so inland trees are unchanged.
+- The stunted one (`tree_placements/<id>_coastal`, feature `tree_features/<id>_coastal`) uses the spawn's small templates only, every small template weighted 1 within its family's share. It keeps a spot with probability `(1 − treeFactor) × 0.45`, only inside the transition band.
+
+Together they give small trees near the scrub, normal trees further in, and fewer trees overall. A spawn whose families have no small templates reuses its full mix for the stunted feature. The filter runs last, so only spots that would grow a tree pay for the check. Biomes that keep vanilla trees (dark forest, old-growth birch forest) are not thinned.
+
+**Scrub.** `CoastalScrubFeature` runs after the ground objects and before the ground details and vegetation, so it claims the ground first. It makes 14 attempts per chunk, each kept with probability `scrubFactor × 0.85`. `scrubFactor` is 1 in the scrub band and `(1 − treeFactor) × 0.6` in the transition band. An attempt needs soil (`#minecraft:substrate_overworld`, not sand) with air above, and places a clump within 2 blocks:
+
+|Clump|Contents|Temperate|Cold (< 0.3)|Dry (no rain or > 1.0)|
+|---|---|---|---|---|
+|Shrub|1–2 persistent leaf blocks over the centre, plus 1–4 at ground level, with grass and ferns at the foot. Oak 80% / birch 20%; spruce when cold; acacia when dry|28|25|20|
+|Bush|Bush, some short grass|20|15|30|
+|Bracken|Large fern 45%, fern 45%, bush|24|15|–|
+|Bramble|Sweet berry bush (age 1–3) 75%, bush|12|25|–|
+|Grass|Tall grass 55%, short grass|16|20|15|
+|Dry grass|Tall dry grass 40%, short dry grass 45%, dead bush|–|–|35|
+
+Beaches and dunes are left to the terrain mod (for example Ecoscape's dune grass). The scrub stops at sand.
 
 ## **4. Ecohaven's gameplay vegetation growth**
 

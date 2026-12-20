@@ -13,6 +13,8 @@ public class EcohavenDataGenerator implements DataGeneratorEntrypoint {
         GroundObjectFeature.register();
         GroundMaterialProcessor.register();
         TreeBaseProcessor.register();
+        io.github.ivaninnocent3_droid.ecohaven.coast.CoastalTreeFilter.register();
+        io.github.ivaninnocent3_droid.ecohaven.coast.CoastalScrubFeature.register();
         FabricDataGenerator.Pack pack = fabricDataGenerator.createPack();
         pack.addProvider(EcohavenWorldgenProvider::new);
     }

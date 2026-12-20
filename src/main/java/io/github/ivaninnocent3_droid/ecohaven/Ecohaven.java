@@ -3,6 +3,8 @@ package io.github.ivaninnocent3_droid.ecohaven;
 import java.util.LinkedHashSet;
 import java.util.Set;
 
+import io.github.ivaninnocent3_droid.ecohaven.coast.CoastalScrubFeature;
+import io.github.ivaninnocent3_droid.ecohaven.coast.CoastalTreeFilter;
 import io.github.ivaninnocent3_droid.ecohaven.ecology.vegetation.BiomeVegetationProfiles;
 import io.github.ivaninnocent3_droid.ecohaven.ecology.vegetation.VegetationGrowth;
 import io.github.ivaninnocent3_droid.ecohaven.ecology.vegetation.VegetationFeature;
@@ -97,6 +99,8 @@ public class Ecohaven implements ModInitializer {
         GroundObjectFeature.register();
         GroundMaterialProcessor.register();
         TreeBaseProcessor.register();
+        CoastalTreeFilter.register();
+        CoastalScrubFeature.register();
 
         registerTreeReplacements();
         registerDecoration();
@@ -126,6 +130,11 @@ public class Ecohaven implements ModInitializer {
                                     GenerationStep.Decoration.VEGETAL_DECORATION,
                                     EcohavenTreeProfiles.placedFeatureKey(tree)
                             );
+                            // Small trees behind exposed coasts (CoastalTreeFilter).
+                            generation.addFeature(
+                                    GenerationStep.Decoration.VEGETAL_DECORATION,
+                                    EcohavenTreeProfiles.coastalPlacedFeatureKey(tree)
+                            );
                         }
                     });
         }
@@ -146,14 +155,15 @@ public class Ecohaven implements ModInitializer {
      * the same modification:
      *   1. woodland surface  - covered grass becomes patched grass/dirt
      *   2. ground objects    - NBT templates, on grass or patched grass
-     *   3. ground details    - shade/moisture-driven, on grass or patched grass
-     *   4. vegetation        - plants fill the remaining free ground
-     *   5. reduced leaf litter
+     *   3. coastal scrub     - shrubs, bracken, bramble on exposed coasts
+     *   4. ground details    - shade/moisture-driven, on grass or patched grass
+     *   5. vegetation        - plants fill the remaining free ground
+     *   6. reduced leaf litter
      *
      * Ground details and vegetation are added to EVERY overworld biome:
      * they look up the profile per column and do nothing where a biome has
      * none, so a datapack profile for any biome works without code changes.
-     * Overworld biomes outside the known sets get steps 2-4 from a second
+     * Overworld biomes outside the known sets get steps 1-5 from a second
      * POST_PROCESSING modification, in the same order.
      */
     private static void registerDecoration() {
@@ -209,7 +219,7 @@ public class Ecohaven implements ModInitializer {
     }
 
     /**
-     * Steps 1-4 of the decoration order, shared by both modifications. The
+     * Steps 1-5 of the decoration order, shared by both modifications. The
      * woodland surface is in every overworld biome too: it decides per
      * column (forest-floor tag, or a woodland biome) and skips the rest, so
      * forests added to the ecology:forest_floor tag by a datapack work.
@@ -225,6 +235,7 @@ public class Ecohaven implements ModInitializer {
                     EcohavenGroundFeatureProfiles.placedFeatureKey(category.id())
             );
         }
+        generation.addFeature(GenerationStep.Decoration.VEGETAL_DECORATION, CoastalScrubFeature.PLACED_FEATURE_KEY);
         generation.addFeature(GenerationStep.Decoration.VEGETAL_DECORATION, GroundFeature.PLACED_FEATURE_KEY);
         generation.addFeature(GenerationStep.Decoration.VEGETAL_DECORATION, VegetationFeature.PLACED_FEATURE_KEY);
     }

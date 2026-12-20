@@ -757,4 +757,25 @@ private static BiomeProfile oakProfile(
                 Ecohaven.id("tree_placements/" + tree.id())
         );
     }
+
+    /** Small templates only: the stunted trees behind exposed coasts. */
+    public static ResourceKey<
+            net.minecraft.world.level.levelgen.feature.Feature
+            > coastalFeatureKey(TreeSpawn tree) {
+
+        return ResourceKey.create(
+                Registries.FEATURE,
+                Ecohaven.id("tree_features/" + tree.id() + "_coastal")
+        );
+    }
+
+    public static ResourceKey<
+            net.minecraft.world.level.levelgen.placement.PlacedFeature
+            > coastalPlacedFeatureKey(TreeSpawn tree) {
+
+        return ResourceKey.create(
+                Registries.PLACED_FEATURE,
+                Ecohaven.id("tree_placements/" + tree.id() + "_coastal")
+        );
+    }
 }

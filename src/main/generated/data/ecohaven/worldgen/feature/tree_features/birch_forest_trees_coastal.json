@@ -1,0 +1,31 @@
+{
+  "type": "minecraft:template",
+  "processors": {
+    "processors": [
+      {
+        "blocks": [
+          "minecraft:air",
+          "minecraft:structure_block"
+        ],
+        "processor_type": "minecraft:block_ignore"
+      },
+      {
+        "processor_type": "ecohaven:tree_base"
+      }
+    ]
+  },
+  "templates": [
+    {
+      "data": {
+        "id": "ecohaven:trees/birch_small_02"
+      },
+      "weight": 1
+    },
+    {
+      "data": {
+        "id": "ecohaven:trees/birch_small_03"
+      },
+      "weight": 1
+    }
+  ]
+}

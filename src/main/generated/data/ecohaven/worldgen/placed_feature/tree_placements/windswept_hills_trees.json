@@ -42,6 +42,9 @@
           }
         ]
       }
+    },
+    {
+      "type": "ecohaven:coastal_tree"
     }
   ]
 }

@@ -1,0 +1,61 @@
+{
+  "type": "minecraft:template",
+  "processors": {
+    "processors": [
+      {
+        "blocks": [
+          "minecraft:air",
+          "minecraft:structure_block"
+        ],
+        "processor_type": "minecraft:block_ignore"
+      },
+      {
+        "processor_type": "ecohaven:tree_base"
+      }
+    ]
+  },
+  "templates": [
+    {
+      "data": {
+        "id": "ecohaven:trees/oak_small_01"
+      },
+      "weight": 8
+    },
+    {
+      "data": {
+        "id": "ecohaven:trees/oak_small_02"
+      },
+      "weight": 8
+    },
+    {
+      "data": {
+        "id": "ecohaven:trees/oak_small_03"
+      },
+      "weight": 8
+    },
+    {
+      "data": {
+        "id": "ecohaven:trees/oak_small_04"
+      },
+      "weight": 8
+    },
+    {
+      "data": {
+        "id": "ecohaven:trees/oak_small_05"
+      },
+      "weight": 8
+    },
+    {
+      "data": {
+        "id": "ecohaven:trees/birch_small_02"
+      },
+      "weight": 5
+    },
+    {
+      "data": {
+        "id": "ecohaven:trees/birch_small_03"
+      },
+      "weight": 5
+    }
+  ]
+}

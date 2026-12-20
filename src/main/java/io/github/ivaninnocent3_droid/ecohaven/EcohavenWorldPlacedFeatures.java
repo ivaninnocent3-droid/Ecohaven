@@ -1,5 +1,7 @@
 package io.github.ivaninnocent3_droid.ecohaven;
 
+import io.github.ivaninnocent3_droid.ecohaven.coast.CoastalScrubFeature;
+import io.github.ivaninnocent3_droid.ecohaven.coast.CoastalTreeFilter;
 import io.github.ivaninnocent3_droid.ecohaven.ecology.vegetation.VegetationFeature;
 import net.minecraft.core.Direction;
 import net.minecraft.core.HolderGetter;
@@ -100,6 +102,11 @@ public class EcohavenWorldPlacedFeatures {
                 CountPlacement.of(1), InSquarePlacement.spread(),
                 PlacementUtils.HEIGHTMAP_OCEAN_FLOOR);
 
+        PlacementUtils.register(context, CoastalScrubFeature.PLACED_FEATURE_KEY,
+                features.getOrThrow(CoastalScrubFeature.FEATURE_KEY),
+                CountPlacement.of(1), InSquarePlacement.spread(),
+                PlacementUtils.HEIGHTMAP_OCEAN_FLOOR);
+
         PlacementUtils.register(context, GroundFeature.PLACED_FEATURE_KEY,
                 features.getOrThrow(GroundFeature.FEATURE_KEY),
                 CountPlacement.of(1), InSquarePlacement.spread(),
@@ -117,14 +124,36 @@ public class EcohavenWorldPlacedFeatures {
                         BlockPredicate.matchesTag(Direction.DOWN, BlockTags.SUBSTRATE_OVERWORLD))));
     }
 
+    /**
+     * The tree spawn's normal placement, and its stunted (small-only) one;
+     * CoastalTreeFilter splits the spots between them near exposed coasts.
+     * The filter runs last, so only spots that would grow a tree pay for
+     * the coastal check.
+     */
     private static void registerTreePlacement(
             BootstrapContext<PlacedFeature> context,
             HolderGetter<Feature> features,
             EcohavenTreeProfiles.TreeSpawn tree,
             boolean allowSnowGround
     ) {
-        var feature = features.getOrThrow(EcohavenTreeProfiles.featureKey(tree));
-        var key = EcohavenTreeProfiles.placedFeatureKey(tree);
+        registerTreePlacement(context, tree, allowSnowGround,
+                EcohavenTreeProfiles.placedFeatureKey(tree),
+                features.getOrThrow(EcohavenTreeProfiles.featureKey(tree)),
+                CoastalTreeFilter.NORMAL);
+        registerTreePlacement(context, tree, allowSnowGround,
+                EcohavenTreeProfiles.coastalPlacedFeatureKey(tree),
+                features.getOrThrow(EcohavenTreeProfiles.coastalFeatureKey(tree)),
+                CoastalTreeFilter.STUNTED);
+    }
+
+    private static void registerTreePlacement(
+            BootstrapContext<PlacedFeature> context,
+            EcohavenTreeProfiles.TreeSpawn tree,
+            boolean allowSnowGround,
+            ResourceKey<PlacedFeature> key,
+            net.minecraft.core.Holder<Feature> feature,
+            CoastalTreeFilter coastal
+    ) {
         BlockPredicate survives = BlockPredicate.wouldSurvive(tree.groundCheck());
 
         if (!allowSnowGround) {
@@ -132,7 +161,8 @@ public class EcohavenWorldPlacedFeatures {
                     treeCountPlacement(tree), InSquarePlacement.spread(),
                     PlacementUtils.HEIGHTMAP_OCEAN_FLOOR, BiomeFilter.biome(),
                     BlockPredicateFilter.forPredicate(BlockPredicate.allOf(
-                            BlockPredicate.ONLY_IN_AIR_PREDICATE, survives)));
+                            BlockPredicate.ONLY_IN_AIR_PREDICATE, survives)),
+                    coastal);
             return;
         }
 
@@ -148,7 +178,8 @@ public class EcohavenWorldPlacedFeatures {
                         BlockPredicate.anyOf(
                                 survives,
                                 BlockPredicate.matchesBlocks(Direction.DOWN,
-                                        Blocks.SNOW_BLOCK, Blocks.POWDER_SNOW)))));
+                                        Blocks.SNOW_BLOCK, Blocks.POWDER_SNOW)))),
+                coastal);
     }
 
     private static net.minecraft.world.level.levelgen.placement.PlacementModifier
