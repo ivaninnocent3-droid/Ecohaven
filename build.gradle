@@ -4,12 +4,15 @@ plugins {
 }
 
 repositories {
-	// Optional Ecology in the dev runs: published from ../Ecology with
-	// 'gradlew publishToMavenLocal'. Restricted to Ecology's group so
-	// nothing else is ever picked up from ~/.m2.
+	// Optional Ecology and Ecoscape in the dev runs: published from ../Ecology
+	// and ../Ecoscape with 'gradlew publishToMavenLocal'. Restricted to their
+	// groups so nothing else is ever picked up from ~/.m2.
 	exclusiveContent {
 		forRepository { mavenLocal() }
-		filter { includeGroup "com.innspectre.ecology" }
+		filter {
+			includeGroup "com.innspectre.ecology"
+			includeGroup "com.innspectre.ecoscape"
+		}
 	}
 	// Modrinth Maven, for when Ecology is released there
 	// (dependency becomes "maven.modrinth:<slug>:<version>").
@@ -46,6 +49,13 @@ dependencies {
 	// with -Pecology_in_dev=false (CI does) to test Ecohaven alone.
 	if (project.ecology_in_dev.toBoolean()) {
 		localRuntime "com.innspectre.ecology:ecology:${project.ecology_version}"
+	}
+	// Ecoscape (terrain) is optional too, and off by default: run all three mods
+	// together with -Pecoscape_in_dev=true after 'gradlew publishToMavenLocal' in
+	// ../Ecoscape. Exotic Worlds comes with it, for Ecoscape's finite worlds.
+	if (project.ecoscape_in_dev.toBoolean()) {
+		localRuntime "com.innspectre.ecoscape:ecoscape:${project.ecoscape_version}"
+		localRuntime "maven.modrinth:exotic-worlds:${project.exotic_worlds_version}"
 	}
 }
 processResources {

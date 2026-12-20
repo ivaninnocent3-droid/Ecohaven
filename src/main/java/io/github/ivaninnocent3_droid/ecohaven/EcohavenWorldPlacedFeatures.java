@@ -57,10 +57,11 @@ public class EcohavenWorldPlacedFeatures {
                     BlockPredicateFilter.forPredicate(BlockPredicate.allOf(
                             BlockPredicate.ONLY_IN_AIR_PREDICATE,
                             BlockPredicate.anyOf(
-                                    // minecraft:dirt covers grass, dirt, coarse dirt,
-                                    // podzol, mycelium, moss, rooted dirt, mud and
-                                    // Ecology's patched grass (woodland floor).
-                                    BlockPredicate.matchesTag(Direction.DOWN, BlockTags.DIRT),
+                                    // minecraft:substrate_overworld covers dirt, coarse and
+                                    // rooted dirt, grass, podzol, mycelium, moss, mud and
+                                    // Ecology's patched grass (woodland floor). Since 26.3
+                                    // #minecraft:dirt no longer includes grass.
+                                    BlockPredicate.matchesTag(Direction.DOWN, BlockTags.SUBSTRATE_OVERWORLD),
                                     // Sand/red sand and terracotta: desert and
                                     // badlands objects (sandy rocks, bones,
                                     // burrows, termite mounds).
@@ -112,10 +113,8 @@ public class EcohavenWorldPlacedFeatures {
                 BlockPredicateFilter.forPredicate(BlockPredicate.allOf(
                         BlockPredicate.ONLY_IN_AIR_PREDICATE,
                         // Litter runs after the woodland surface, so the covered
-                        // forest floor is patched grass (in #minecraft:dirt).
-                        BlockPredicate.anyOf(
-                                BlockPredicate.matchesBlocks(Direction.DOWN, Blocks.GRASS_BLOCK),
-                                BlockPredicate.matchesTag(Direction.DOWN, BlockTags.DIRT)))));
+                        // forest floor is patched grass (in #minecraft:substrate_overworld).
+                        BlockPredicate.matchesTag(Direction.DOWN, BlockTags.SUBSTRATE_OVERWORLD))));
     }
 
     private static void registerTreePlacement(

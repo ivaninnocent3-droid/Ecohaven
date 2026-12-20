@@ -202,8 +202,8 @@ final class FallenLogDecay {
     }
 
     private static boolean isSoil(BlockState state) {
-        return state.is(BlockTags.DIRT) // grass, dirt, podzol, mycelium, moss, patched grass…
-                || state.is(Blocks.MUD);
+        // dirt, grass, podzol, mycelium, moss, mud, patched grass… (#dirt lost grass in 26.3)
+        return state.is(BlockTags.SUBSTRATE_OVERWORLD);
     }
 
     /**

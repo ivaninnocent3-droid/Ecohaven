@@ -123,6 +123,10 @@ public final class WoodlandSurfaceFeature implements Feature {
                         && !groundState.is(Blocks.DIRT)) {
                     continue;
                 }
+                // The ground height is the floor under water: never grass a river, lake or sea bed.
+                if (!level.getFluidState(groundPos.above()).isEmpty()) {
+                    continue;
+                }
 
                 if (kind[dx * 16 + dz] == 0) {
                     continue;
