@@ -96,13 +96,16 @@ public final class GalleryCommand {
                     int slash = path.lastIndexOf('/');
                     rows.computeIfAbsent(slash < 0 ? "" : path.substring(0, slash), k -> new ArrayList<>()).add(id);
                 });
+        // Trees get their own grid (see placeTrees), not a single row.
+        List<Identifier> trees = rows.remove("trees");
         // Empty categories still get a row with a new-design slot.
         for (String category : EcohavenGroundFeatureProfiles.categoryIds()) {
             rows.computeIfAbsent("ground_features/" + category, k -> new ArrayList<>());
         }
 
-        int z = origin.getZ();
-        int placed = 0;
+        int[] treeCounts = placeTrees(level, manager, origin, trees == null ? List.of() : trees);
+        int z = origin.getZ() + treeCounts[2] + GAP * 3;
+        int placed = treeCounts[0];
         for (Map.Entry<String, List<Identifier>> row : rows.entrySet()) {
             int x = origin.getX();
             int rowDepth = 1;
@@ -131,10 +134,99 @@ public final class GalleryCommand {
         }
 
         int count = placed;
-        source.sendSuccess(() -> Component.literal("Placed " + count + " Ecohaven templates in "
-                + rows.size() + " rows. Edit, then press SAVE on the structure block; copy back with "
-                + "'gradlew syncStructures -Pworld=<world name>'."), true);
+        int placeholders = treeCounts[1];
+        source.sendSuccess(() -> Component.literal("Placed " + count + " Ecohaven templates: trees in a grid "
+                + "(families side by side going +X, sizes small to mega going +Z, " + placeholders
+                + " empty slots for missing designs), then " + rows.size() + " rows of ground objects. "
+                + "Edit, then press SAVE on the structure block; copy back with "
+                + "'gradlew syncStructures -Pworld=<world name>', then runDatagen for new names."), true);
         return count;
+    }
+
+    // ------------------------------------------------------------------ trees
+
+    /** Every family that gets a column, in this order; families found in the templates are added after. */
+    private static final List<String> TREE_FAMILIES = List.of(
+            "oak", "birch", "spruce", "poplar", "dark_oak", "pale_oak", "cherry", "jungle", "acacia", "mangrove");
+    /** At least this many designs per family in the large, giant and mega buckets. */
+    private static final int BIG_TARGET = 4;
+    private static final int FAMILY_GAP = 6;
+    private static final Pattern TREE_NAME = Pattern.compile("^(.+?)(?:_(small|large|giant|mega))?_(\\d+)$");
+
+    /**
+     * Trees as a grid: one column per family going +X, one row per size
+     * bucket (small, normal, large, giant, mega) going +Z. Each family gets as
+     * many small and normal designs as oak has, and {@link #BIG_TARGET} in each
+     * bigger bucket; missing ones are empty slots sized for that
+     * family and bucket (see GalleryPlaceholderTrees), named with the lowest
+     * free variant numbers. Returns {templates placed, placeholders, depth}.
+     */
+    private static int[] placeTrees(ServerLevel level, StructureTemplateManager manager, BlockPos origin,
+            List<Identifier> trees) {
+        // family -> size -> variant -> id
+        Map<String, Map<TreeSize, TreeMap<Integer, Identifier>>> byFamily = new java.util.LinkedHashMap<>();
+        for (String family : TREE_FAMILIES) byFamily.put(family, new java.util.EnumMap<>(TreeSize.class));
+        for (Identifier id : trees) {
+            Matcher m = TREE_NAME.matcher(id.getPath().substring("trees/".length()));
+            if (!m.matches()) continue;
+            TreeSize size = TreeSize.fromToken(m.group(2));
+            byFamily.computeIfAbsent(m.group(1), k -> new java.util.EnumMap<>(TreeSize.class))
+                    .computeIfAbsent(size, k -> new TreeMap<>())
+                    .put(Integer.parseInt(m.group(3)), id);
+        }
+        Map<TreeSize, TreeMap<Integer, Identifier>> oak = byFamily.get("oak");
+        java.util.function.ToIntFunction<TreeSize> target = size -> {
+            int oakCount = oak.getOrDefault(size, new TreeMap<>()).size();
+            return size == TreeSize.SMALL || size == TreeSize.NORMAL
+                    ? Math.max(1, oakCount) : Math.max(BIG_TARGET, oakCount);
+        };
+
+        int x = origin.getX();
+        int placed = 0, placeholders = 0, depth = 0;
+        for (Map.Entry<String, Map<TreeSize, TreeMap<Integer, Identifier>>> entry : byFamily.entrySet()) {
+            String family = entry.getKey();
+            int z = origin.getZ();
+            int columnWidth = 1;
+            for (TreeSize size : TreeSize.values()) {
+                TreeMap<Integer, Identifier> existing = entry.getValue().getOrDefault(size, new TreeMap<>());
+                // Existing designs plus the lowest free variant numbers up to the target.
+                TreeMap<Integer, Identifier> slots = new TreeMap<>(existing);
+                java.util.Set<Integer> stand = new java.util.HashSet<>();
+                for (int variant = 1; slots.size() < target.applyAsInt(size) && variant < 100; variant++) {
+                    if (slots.containsKey(variant)) continue;
+                    String token = size.filenameToken().isEmpty() ? "" : "_" + size.filenameToken();
+                    slots.put(variant, Identifier.fromNamespaceAndPath(Ecohaven.MOD_ID,
+                            "trees/" + family + token + "_" + String.format("%02d", variant)));
+                    stand.add(variant);
+                }
+                int rowX = x, rowDepth = 1;
+                for (Map.Entry<Integer, Identifier> slot : slots.entrySet()) {
+                    BlockPos corner = new BlockPos(rowX, origin.getY(), z);
+                    Vec3i dims;
+                    if (stand.contains(slot.getKey())) {
+                        dims = GalleryPlaceholderTrees.size(family, size);
+                        clear(level, corner, dims); // left empty to build in
+                        placeholders++;
+                    } else {
+                        StructureTemplate template = manager.get(slot.getValue()).orElse(null);
+                        if (template == null) continue;
+                        dims = template.getSize();
+                        clear(level, corner, dims);
+                        template.placeInWorld(level, corner, corner, new StructurePlaceSettings(),
+                                level.getRandom(), Block.UPDATE_CLIENTS);
+                        placed++;
+                    }
+                    placeStructureBlock(level, corner, slot.getValue(), dims);
+                    rowX += dims.getX() + GAP;
+                    rowDepth = Math.max(rowDepth, dims.getZ());
+                }
+                columnWidth = Math.max(columnWidth, rowX - x);
+                z += rowDepth + GAP;
+            }
+            depth = Math.max(depth, z - origin.getZ());
+            x += columnWidth + FAMILY_GAP;
+        }
+        return new int[] {placed, placeholders, depth};
     }
 
     /**

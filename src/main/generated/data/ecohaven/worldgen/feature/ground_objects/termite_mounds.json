@@ -20,6 +20,14 @@
       "template": "ecohaven:ground_features/termite_mounds/termite_mound_01",
       "variant": 1,
       "weight": 1
+    },
+    {
+      "biome": "",
+      "family": "termite_mound",
+      "material": "",
+      "template": "ecohaven:ground_features/termite_mounds/termite_mound_02",
+      "variant": 2,
+      "weight": 1
     }
   ]
 }

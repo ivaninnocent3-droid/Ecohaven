@@ -28,6 +28,14 @@
       "template": "ecohaven:ground_features/stumps/stump_02",
       "variant": 2,
       "weight": 1
+    },
+    {
+      "biome": "",
+      "family": "wood",
+      "material": "",
+      "template": "ecohaven:ground_features/stumps/stump_03",
+      "variant": 3,
+      "weight": 1
     }
   ]
 }

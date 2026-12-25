@@ -120,6 +120,18 @@ public final class EcohavenGroundFeatureProfiles {
                     "badlands", "wooded_badlands", "eroded_badlands")
     );
 
+    /**
+     * Categories placed only on level ground (every column of the footprint
+     * on solid ground at the origin's height): long, low objects that would
+     * float over a dip or bridge a slope (user, 2026-12-25). The rest are
+     * seated on uneven ground instead (see {@link ObjectFooting}).
+     */
+    private static final Set<String> FLAT_ONLY = Set.of("fallen_logs", "wood_piles", "ruined_walls", "animal_bones");
+
+    public static boolean flatOnly(String id) {
+        return FLAT_ONLY.contains(id);
+    }
+
     private static final Set<String> CATEGORY_IDS = CATEGORIES.stream()
             .map(Category::id)
             .collect(java.util.stream.Collectors.toUnmodifiableSet());

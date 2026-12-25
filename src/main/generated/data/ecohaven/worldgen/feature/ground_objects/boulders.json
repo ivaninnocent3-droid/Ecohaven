@@ -20,6 +20,14 @@
       "template": "ecohaven:ground_features/boulders/boulder_01",
       "variant": 1,
       "weight": 1
+    },
+    {
+      "biome": "",
+      "family": "boulder",
+      "material": "",
+      "template": "ecohaven:ground_features/boulders/boulder_02",
+      "variant": 2,
+      "weight": 1
     }
   ]
 }

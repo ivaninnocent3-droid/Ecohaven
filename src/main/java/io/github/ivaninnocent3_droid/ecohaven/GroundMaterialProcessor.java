@@ -256,6 +256,12 @@ public final class GroundMaterialProcessor implements StructureProcessor {
         return block;
     }
 
+    /** True if the block is mossy already or has a mossy_ variant (it gets moss by recolouring). */
+    public static boolean takesMoss(Block block) {
+        Identifier id = BuiltInRegistries.BLOCK.getKey(block);
+        return id.getPath().startsWith("mossy_") || mossyVariant(block) != null;
+    }
+
     /** mossy_<id> in the same namespace, if it exists. */
     private static Block mossyVariant(Block block) {
         Identifier id = BuiltInRegistries.BLOCK.getKey(block);
@@ -275,6 +281,11 @@ public final class GroundMaterialProcessor implements StructureProcessor {
             }
         }
         return null;
+    }
+
+    /** The full block a stone material names (granite → granite, deepslate → cobbled deepslate), or null. */
+    public static Block fullStoneBlock(String material) {
+        return stoneBlock(material, "", "minecraft");
     }
 
     private static Block stoneBlock(String material, String shape, String fallbackNamespace) {

@@ -39,25 +39,36 @@ public final class EcohavenRockMaterialProfiles {
     private EcohavenRockMaterialProfiles() {}
 
     /** A named group of stones that look right together in one rock. */
-    public record StoneSet(String id, Map<String, Integer> materials) {
-        /** {"id": "grey", "materials": {"cobblestone": 1, "andesite": 1}} */
+    public record StoneSet(String id, Map<String, Integer> materials, Map<String, Integer> ores) {
+        /**
+         * {"id": "grey", "materials": {"cobblestone": 1, "andesite": 1}, "ores": {"coal": 3, "iron": 1}}
+         * <p>"ores" is optional (none = the set never shows ore); keys are
+         * coal, iron, copper, gold… (see RockOres).
+         */
         public static final MapCodec<StoneSet> MAP_CODEC = RecordCodecBuilder.mapCodec(i -> i.group(
                 Codec.STRING.fieldOf("id").forGetter(StoneSet::id),
-                Codec.unboundedMap(Codec.STRING, Codec.INT).fieldOf("materials").forGetter(StoneSet::materials)
+                Codec.unboundedMap(Codec.STRING, Codec.INT).fieldOf("materials").forGetter(StoneSet::materials),
+                Codec.unboundedMap(Codec.STRING, Codec.INT).optionalFieldOf("ores", Map.of()).forGetter(StoneSet::ores)
         ).apply(i, StoneSet::new));
 
         public StoneSet {
             if (id == null || id.isBlank()) {
                 throw new IllegalArgumentException("Stone set id cannot be blank");
             }
-            materials = sortedPositive(materials, "stone set " + id);
+            materials = sortedPositive(materials, "stone set " + id, false);
+            ores = sortedPositive(ores == null ? Map.of() : ores, "ores of stone set " + id, true);
+        }
+
+        public StoneSet(String id, Map<String, Integer> materials) {
+            this(id, materials, Map.of());
         }
     }
 
     /**
      * A biome's stone-set weights and humidity (0 = arid, 1 = swamp).
      * Set names are resolved when a rock is placed (sets can come from
-     * datapacks too); unknown names are skipped.
+     * datapacks too); unknown names are skipped. Empty weights = no stone
+     * objects in the biome (rocks, boulders, cairns, ruined walls).
      */
     public record RockProfile(Map<String, Integer> setWeights, float humidity) {
         /** {"biome": "minecraft:forest", "stone_sets": {"grey": 4, "red": 2}, "humidity": 0.6} */
@@ -67,7 +78,7 @@ public final class EcohavenRockMaterialProfiles {
         ).apply(i, RockProfile::new));
 
         public RockProfile {
-            setWeights = sortedPositive(setWeights, "rock profile");
+            setWeights = sortedPositive(setWeights, "rock profile", true);
             if (humidity < 0.0F || humidity > 1.0F) {
                 throw new IllegalArgumentException("Rock humidity must be in [0, 1]");
             }
@@ -76,13 +87,23 @@ public final class EcohavenRockMaterialProfiles {
 
     // ------------------------------------------------------------ stone sets
 
+    // Chosen by the user (rock groups questionnaire, 2026-12-25). Ore weights
+    // say which ore a rock of this set shows when it rolls one (RockOres):
+    // coal in grey sedimentary rock, copper in granite and slate country,
+    // iron in red beds, ironstone and limestone.
     private static final Map<String, StoneSet> DEFAULT_SETS = sets(
-            new StoneSet("grey", Map.of("cobblestone", 1, "andesite", 1)),
-            new StoneSet("red", Map.of("granite", 3, "dripstone", 1)),
-            new StoneSet("white", Map.of("diorite", 3, "calcite", 1)),
-            new StoneSet("dark", Map.of("tuff", 2, "deepslate", 1)),
-            new StoneSet("sandy", Map.of("sandstone", 1)),
-            new StoneSet("red_sandy", Map.of("red_sandstone", 1))
+            new StoneSet("grey", Map.of("cobblestone", 1, "stone", 2, "andesite", 3, "tuff", 2),
+                    Map.of("coal", 3, "iron", 1, "copper", 1)),
+            new StoneSet("red", Map.of("granite", 3, "dripstone", 1),
+                    Map.of("copper", 2, "iron", 2)),
+            new StoneSet("white", Map.of("diorite", 3, "calcite", 2),
+                    Map.of("iron", 1, "coal", 1)),
+            new StoneSet("dark", Map.of("deepslate", 1, "blackstone", 2, "smooth_basalt", 2),
+                    Map.of("copper", 2, "iron", 1)),
+            new StoneSet("sandy", Map.of("sandstone", 1),
+                    Map.of("iron", 1)),
+            new StoneSet("red_sandy", Map.of("red_sandstone", 1),
+                    Map.of("iron", 3, "copper", 1))
     );
 
     // --------------------------------------------------------- moss tuning
@@ -97,52 +118,63 @@ public final class EcohavenRockMaterialProfiles {
     // ------------------------------------------------------- biome profiles
 
     private static final RockProfile DEFAULT =
-            rocks(0.40F, "grey", 3, "red", 2, "white", 1);
+            rocks(0.40F, "grey", 3);
 
     private static final Map<String, RockProfile> BY_BIOME = Map.ofEntries(
             // Temperate woodland
-            Map.entry("forest", rocks(0.60F, "grey", 4, "red", 2, "white", 1, "dark", 1)),
-            Map.entry("birch_forest", rocks(0.55F, "grey", 3, "red", 2, "white", 2)),
-            Map.entry("flower_forest", rocks(0.50F, "grey", 3, "red", 2, "white", 1)),
-            Map.entry("dappled_forest", rocks(0.70F, "grey", 4, "red", 1, "white", 1)),
-            Map.entry("dark_forest", rocks(0.85F, "grey", 5, "red", 1, "dark", 1)),
-            Map.entry("old_growth_birch_forest", rocks(0.60F, "grey", 3, "red", 2, "white", 2)),
-            Map.entry("meadow", rocks(0.45F, "grey", 2, "red", 2, "white", 2)),
-            Map.entry("cherry_grove", rocks(0.45F, "grey", 2, "red", 2, "white", 3)),
-
-            // Mountains and windswept
-            Map.entry("windswept_forest", rocks(0.30F, "grey", 3, "red", 2, "white", 1, "dark", 2)),
-            Map.entry("windswept_hills", rocks(0.25F, "grey", 3, "red", 2, "white", 2, "dark", 3)),
-            Map.entry("windswept_gravelly_hills", rocks(0.25F, "grey", 4, "red", 1, "white", 2, "dark", 1)),
-            Map.entry("grove", rocks(0.30F, "grey", 2, "red", 2, "white", 2, "dark", 3)),
-
-            // Taiga and snow
-            Map.entry("taiga", rocks(0.55F, "grey", 4, "red", 2, "white", 1, "dark", 1)),
-            Map.entry("old_growth_pine_taiga", rocks(0.65F, "grey", 4, "red", 2, "white", 1, "dark", 1)),
-            Map.entry("old_growth_spruce_taiga", rocks(0.70F, "grey", 4, "red", 2, "white", 1, "dark", 1)),
-            Map.entry("snowy_taiga", rocks(0.40F, "grey", 3, "red", 1, "white", 1, "dark", 2)),
-            Map.entry("snowy_plains", rocks(0.30F, "grey", 2, "red", 1, "dark", 2)),
-            Map.entry("ice_spikes", rocks(0.20F, "grey", 1, "white", 1, "dark", 2)),
+            Map.entry("forest", rocks(0.60F, "grey", 4)),
+            Map.entry("birch_forest", rocks(0.55F, "grey", 4, "white", 2)),
+            Map.entry("flower_forest", rocks(0.50F, "grey", 3)),
+            Map.entry("dappled_forest", rocks(0.70F, "grey", 4, "red", 1)),
+            Map.entry("dark_forest", rocks(0.85F, "grey", 5, "dark", 3)),
+            Map.entry("old_growth_birch_forest", rocks(0.60F, "grey", 3, "white", 2)),
+            Map.entry("meadow", rocks(0.45F, "grey", 2)),
+            Map.entry("cherry_grove", rocks(0.45F, "grey", 2, "dark", 2)),
+            Map.entry("pale_garden", rocks(0.40F, "grey", 3, "dark", 2)),
 
             // Open land
-            Map.entry("plains", rocks(0.40F, "grey", 3, "red", 2, "white", 1)),
-            Map.entry("sunflower_plains", rocks(0.40F, "grey", 3, "red", 2, "white", 1)),
+            Map.entry("plains", rocks(0.40F, "grey", 3)),
+            Map.entry("sunflower_plains", rocks(0.40F, "grey", 3)),
+            Map.entry("mushroom_fields", rocks(0.40F, "grey", 4)),
+
+            // Mountains and windswept (no rocks on jagged/frozen peaks)
+            Map.entry("windswept_hills", rocks(0.25F, "grey", 3)),
+            Map.entry("windswept_forest", rocks(0.30F, "grey", 4, "red", 2)),
+            Map.entry("windswept_gravelly_hills", rocks(0.25F, "grey", 4)),
+            Map.entry("grove", rocks(0.30F, "grey", 2)),
+            Map.entry("snowy_slopes", rocks(0.40F, "grey", 3, "dark", 2)),
+            Map.entry("stony_peaks", rocks(0.40F, "grey", 3)),
+            Map.entry("jagged_peaks", rocks(0.40F)),
+            Map.entry("frozen_peaks", rocks(0.40F)),
+
+            // Taiga and snow (no rocks in ice spikes)
+            Map.entry("taiga", rocks(0.55F, "grey", 4, "red", 3, "white", 1, "dark", 1)),
+            Map.entry("old_growth_pine_taiga", rocks(0.65F, "grey", 4, "red", 2, "white", 1, "dark", 1)),
+            Map.entry("old_growth_spruce_taiga", rocks(0.70F, "grey", 4, "red", 2, "white", 1, "dark", 1)),
+            Map.entry("snowy_taiga", rocks(0.40F, "grey", 4, "dark", 2)),
+            Map.entry("snowy_plains", rocks(0.30F, "grey", 2)),
+            Map.entry("ice_spikes", rocks(0.20F)),
 
             // Warm and dry
-            Map.entry("savanna", rocks(0.10F, "grey", 1, "red", 2, "sandy", 3)),
-            Map.entry("savanna_plateau", rocks(0.10F, "grey", 1, "red", 2, "sandy", 3)),
-            Map.entry("windswept_savanna", rocks(0.10F, "grey", 2, "red", 2, "sandy", 2)),
-            Map.entry("desert", rocks(0.00F, "sandy", 4, "red", 1)),
-            Map.entry("badlands", rocks(0.00F, "red_sandy", 4, "red", 1)),
-            Map.entry("eroded_badlands", rocks(0.00F, "red_sandy", 4, "red", 1)),
-            Map.entry("wooded_badlands", rocks(0.05F, "red_sandy", 3, "sandy", 2, "red", 1)),
+            Map.entry("savanna", rocks(0.10F, "grey", 4, "red", 2)),
+            Map.entry("savanna_plateau", rocks(0.10F, "grey", 4, "red", 2)),
+            Map.entry("windswept_savanna", rocks(0.10F, "grey", 4, "red", 2)),
+            Map.entry("desert", rocks(0.00F, "sandy", 4)),
+            Map.entry("badlands", rocks(0.00F, "red", 4, "red_sandy", 2)),
+            Map.entry("eroded_badlands", rocks(0.00F, "red", 4, "red_sandy", 2)),
+            Map.entry("wooded_badlands", rocks(0.05F, "grey", 5, "red", 2, "red_sandy", 2)),
 
             // Wet
-            Map.entry("jungle", rocks(0.95F, "grey", 4, "red", 2, "white", 1)),
-            Map.entry("sparse_jungle", rocks(0.75F, "grey", 3, "red", 2, "white", 1)),
-            Map.entry("bamboo_jungle", rocks(0.95F, "grey", 4, "red", 2, "white", 1)),
-            Map.entry("swamp", rocks(1.00F, "grey", 5, "red", 1, "white", 1)),
-            Map.entry("mangrove_swamp", rocks(1.00F, "grey", 4, "red", 1, "white", 1))
+            Map.entry("jungle", rocks(0.95F, "grey", 4, "dark", 2)),
+            Map.entry("sparse_jungle", rocks(0.75F, "grey", 4, "dark", 2)),
+            Map.entry("bamboo_jungle", rocks(0.95F, "grey", 4, "dark", 2)),
+            Map.entry("swamp", rocks(1.00F, "grey", 4, "dark", 2)),
+            Map.entry("mangrove_swamp", rocks(1.00F, "grey", 4, "dark", 2)),
+
+            // Coast
+            Map.entry("beach", rocks(0.40F, "grey", 3, "sandy", 3)),
+            Map.entry("snowy_beach", rocks(0.40F, "grey", 2)),
+            Map.entry("stony_shore", rocks(0.40F, "grey", 3))
     );
 
     /** Key under which a datapack can replace the fallback profile. */
@@ -239,6 +271,37 @@ public final class EcohavenRockMaterialProfiles {
         return Math.min(MAX_MOSS, Math.max(0.0F, chance));
     }
 
+    /** Humidity from which cobblestone's share starts to rise. */
+    private static final float WET_FROM = 0.50F;
+    /** At humidity 1 cobblestone's weight is multiplied by 1 + this. */
+    private static final float WET_COBBLE_BOOST = 2.0F;
+
+    /**
+     * The materials a rock of this set is recoloured with in this biome. In
+     * wet biomes cobblestone (the stone that turns mossy) gets a bigger
+     * share, up to triple its weight at humidity 1: grey goes from 1 in 8
+     * cobblestone in dry places to about 3 in 10 in swamps. Other sets and
+     * dry biomes are unchanged.
+     */
+    public static Map<String, Integer> materialsFor(StoneSet set, RockProfile profile) {
+        Integer cobble = set.materials().get("cobblestone");
+        float wet = profile == null ? 0.0F
+                : Math.max(0.0F, Math.min(1.0F, (profile.humidity() - WET_FROM) / (1.0F - WET_FROM)));
+        if (cobble == null || wet <= 0.0F) return set.materials();
+        Map<String, Integer> scaled = new TreeMap<>();
+        set.materials().forEach((material, weight) -> scaled.put(material, weight * 4));
+        scaled.put("cobblestone", Math.round(cobble * 4 * (1.0F + WET_COBBLE_BOOST * wet)));
+        return Collections.unmodifiableMap(scaled);
+    }
+
+    /** Share of the moss chance that an exposed top of a non-mossy stone gets a moss carpet. */
+    private static final float CARPET_SHARE = 0.60F;
+
+    /** Chance that an exposed rock top of a stone without a mossy variant gets a moss carpet. */
+    public static float mossCarpetChance(RockProfile profile, float waterProximity) {
+        return mossChance(profile, waterProximity) * CARPET_SHARE;
+    }
+
     // -------------------------------------------------------------- helpers
 
     private static Map<String, StoneSet> sets(StoneSet... sets) {
@@ -267,8 +330,8 @@ public final class EcohavenRockMaterialProfiles {
      * Sorted copy (stable rolls between JVM runs; Map.of order is random per
      * JVM) that rejects empty maps and non-positive weights.
      */
-    private static Map<String, Integer> sortedPositive(Map<String, Integer> weights, String what) {
-        if (weights == null || weights.isEmpty()) {
+    private static Map<String, Integer> sortedPositive(Map<String, Integer> weights, String what, boolean allowEmpty) {
+        if (weights == null || (weights.isEmpty() && !allowEmpty)) {
             throw new IllegalArgumentException("Empty weights for " + what);
         }
         Map<String, Integer> sorted = new TreeMap<>();
@@ -288,7 +351,7 @@ public final class EcohavenRockMaterialProfiles {
         }
         // Accepted in filenames even if no set uses them yet.
         materials.addAll(Set.of(
-                "granite", "andesite", "diorite", "tuff", "deepslate", "calcite",
+                "granite", "andesite", "diorite", "tuff", "deepslate", "calcite", "smooth_basalt",
                 "dripstone", "stone", "cobblestone", "sandstone", "red_sandstone",
                 "basalt", "blackstone", "netherrack", "end_stone"
         ));

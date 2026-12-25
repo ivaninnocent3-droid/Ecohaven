@@ -12,5 +12,22 @@
       }
     ]
   },
-  "templates": []
+  "templates": [
+    {
+      "biome": "",
+      "family": "animal_bone",
+      "material": "",
+      "template": "ecohaven:ground_features/animal_bones/animal_bone_01",
+      "variant": 1,
+      "weight": 1
+    },
+    {
+      "biome": "",
+      "family": "animal_bone",
+      "material": "",
+      "template": "ecohaven:ground_features/animal_bones/animal_bone_02",
+      "variant": 2,
+      "weight": 1
+    }
+  ]
 }

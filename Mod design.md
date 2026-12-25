@@ -1,6 +1,6 @@
 # **Complete project architecture and code walkthrough**
 
-*Last checked against the source: 17 December 2026 (Ecohaven `d995016`, Ecology `aed6aeb`), plus the uncommitted fixes made the same day (including feature ordering, ground-object recolouring, grove trees, the shelter tick changes, population limits, datapack profiles and fox predation). Updated 18 December 2026: Ecohaven no longer requires Ecology (section 6, "Dependency between the projects"), and plant selection responds to terrain, climate, ground, forest edges and shelter (3.7, 3.10), plus a large-scale lushness noise (3.10a) that also scales ground details (3.15). Updated 20 December 2026: coastal zonation, with trees thinning towards exposed coasts and scrub in their place (3.15a).*
+*Last checked against the source: 17 December 2026 (Ecohaven `d995016`, Ecology `aed6aeb`), plus the uncommitted fixes made the same day (including feature ordering, ground-object recolouring, grove trees, the shelter tick changes, population limits, datapack profiles and fox predation). Updated 18 December 2026: Ecohaven no longer requires Ecology (section 6, "Dependency between the projects"), and plant selection responds to terrain, climate, ground, forest edges and shelter (3.7, 3.10), plus a large-scale lushness noise (3.10a) that also scales ground details (3.15). Updated 20 December 2026: coastal zonation, with trees thinning towards exposed coasts and scrub in their place (3.15a). Updated 25 December 2026: level-ground-only categories and footing for every ground object; the user's stone sets and biome rock profiles, ore traces in rocks, and more moss on rocks in wet biomes.*
 
 The two mods form two complementary parts of the same ecosystem project:
 
@@ -1826,31 +1826,44 @@ Wood palettes are derived from each biome's tree-profile families. `GROUND_WOOD_
 
 1. **Stone sets**: named groups of stones that look right together in one rock. Each set has its own material weights.
 
-|Set|Materials (weight)|
-|---|---|
-|`grey`|cobblestone 1, andesite 1|
-|`red`|granite 3, dripstone block 1|
-|`white`|diorite 3, calcite 1|
-|`dark`|tuff 2, cobbled deepslate 1|
-|`sandy`|sandstone|
-|`red_sandy`|red sandstone|
+The sets and biome choices below were picked by the user on 25 December 2026, with an aerial render of each biome from their saves.
 
-2. **Biome rock profiles**: a weight per stone set, plus a humidity from 0 (arid) to 1 (swamp). Biomes without an entry use the default: grey 3, red 2, white 1, humidity 0.40. Examples:
+|Set|Materials (weight)|Ores (weight)|
+|---|---|---|
+|`grey`|cobblestone 1, stone 2, andesite 3, tuff 2|coal 3, iron 1, copper 1|
+|`red`|granite 3, dripstone block 1|copper 2, iron 2|
+|`white`|diorite 3, calcite 2|iron 1, coal 1|
+|`dark`|cobbled deepslate 1, blackstone 2, smooth basalt 2|copper 2, iron 1|
+|`sandy`|sandstone|iron|
+|`red_sandy`|red sandstone|iron 3, copper 1|
+
+Stones with no slab, stairs or wall (calcite, dripstone block, smooth basalt; stone has no wall) only fill full-block positions; shaped positions roll among the set's other stones.
+
+2. **Biome rock profiles**: a weight per stone set, plus a humidity from 0 (arid) to 1 (swamp). Biomes without an entry use the default: grey 3, humidity 0.40. An empty profile means no stone objects at all (rocks, boulders, cairns, ruined walls). Examples:
 
 |Biome|Set weights|Humidity|
 |---|---|---|
-|Forest|grey 4, red 2, white 1, dark 1|0.60|
-|Dark forest|grey 5, red 1, dark 1|0.85|
-|Birch forest|grey 3, red 2, white 2|0.55|
-|Cherry grove|grey 2, red 2, white 3|0.45|
-|Grove, windswept hills|grey, red, white, with dark weighted highest|0.25–0.30|
-|Savannas|grey, red and sandy|0.10|
-|Desert|sandy 4, red 1|0|
-|Badlands (all three)|red_sandy, with some red (and sandy in wooded badlands)|0–0.05|
-|Jungles|grey 4, red 2, white 1|0.75–0.95|
-|Swamp, mangrove swamp|grey 4–5, red 1, white 1|1.00|
+|Forest, flower forest, plains, meadow, windswept hills, grove, stony peaks, snowy plains, beaches, stony shore|grey only|0.25–0.60|
+|Birch forests|grey 3–4, white 2|0.55–0.60|
+|Dark forest|grey 5, dark 3|0.85|
+|Cherry grove, pale garden, snowy slopes|grey 2–3, dark 2|0.40–0.45|
+|Taigas|grey 4, red 2–3, white 1, dark 1|0.55–0.70|
+|Snowy taiga|grey 4, dark 2|0.40|
+|Windswept forest, savannas|grey 4, red 2|0.10–0.30|
+|Desert|sandy only|0|
+|Badlands, eroded badlands|red 4, red_sandy 2|0|
+|Wooded badlands|grey 5, red 2, red_sandy 2|0.05|
+|Jungles, swamps|grey 4, dark 2|0.75–1.00|
+|Beach|grey 3, sandy 3|0.40|
+|Jagged peaks, frozen peaks, ice spikes|none (no rocks)|—|
 
-Each rock rolls **one** set by the biome weights, so a single rock is always one kind of stone. Every block of it then picks its own material from that set, so a grey boulder is a mix of cobblestone and andesite. The set's materials also decide which material-specific templates can be chosen.
+Each rock rolls **one** set by the biome weights, so a single rock is always one kind of stone. Every block of it then picks its own material from that set, so a grey boulder is a mix of cobblestone, stone, andesite and tuff.
+
+**Ore traces.** About one natural rock in 30 (small rocks, large rocks, boulders; not cairns or walls) gets one or two exposed full blocks swapped for ore, picked by the set's ore weights. Dark host stones get the deepslate ore. See `RockOres`.
+
+**Wet biomes.** Above humidity 0.50, cobblestone's weight in a generic rock rises, up to triple at humidity 1, so grey rocks go from 1 cobblestone in 8 to about 3 in 10 in swamps and jungles (more mossy cobblestone). Stones without a mossy variant get **moss carpets** instead: each column's top block of the rock (its own stones in any shape except walls, or an ore) gets a carpet with 0.6 × the moss chance below, only where the space above is air. Pale garden uses pale moss carpets. See `RockMoss`.
+
+**Ivy.** Where humidity is above 0.60 (dark forest, jungles, swamps), vines grow on the exposed sides of a rock's full stone blocks. Each side gets one with a chance of wet × (0.12 + 0.18 × water proximity), where wet rises from 0 at humidity 0.60 to 1 at humidity 1, and the vine sometimes hangs one or two blocks further down. Vines only go where there is air and the rock face can hold them. The set's materials also decide which material-specific templates can be chosen.
 
 **Moss**
 
@@ -1878,7 +1891,7 @@ moss chance = min(0.80, humidity × 0.35 + waterProximity × 0.45)
 
 As rough averages: an open plains log gets moss on about 1 top in 10, a dark forest log on about 1 in 3 plus some mushrooms, and a swamp log by water can be fully covered.
 
-**Footing on slopes.** A template's bottom layer sits at the origin's height, so on a slope the downhill side of a rock used to hang over air. After a stone object (rock, boulder, cairn, ruined wall) is placed, `RockFooting` takes each column's lowest block in the object's box and fills down to solid ground with that stone's full block: a slab, stair or wall becomes its base block, so a granite slab gets granite under it. It fills at most 4 blocks, through air, plants, snow layers and water but never leaves or logs. Rocks therefore sit in the ground.
+**Footing on slopes.** A template's bottom layer sits at the origin's height, so on a slope its downhill side used to hang over air. Fallen logs, wood piles, ruined walls and animal bones are long, low objects that would float over a dip, so they are placed only on level ground: `ObjectFooting.isLevel` requires every column of the footprint to stand on sturdy ground right under the bottom layer, with room in that layer (`EcohavenGroundFeatureProfiles.FLAT_ONLY`). Every other object is seated after placement by `ObjectFooting.seat`, which takes each column's lowest block in the object's box and builds down to solid ground with a block that suits it: a stone shape's full block (a granite slab gets granite under it), a log continued down (stumps), a wooden slab, stair or fence's planks, any other full block itself, otherwise the ground's own soil (dirt under grass). It fills at most 4 blocks, through air, plants, snow layers and water but never leaves or logs, so objects sit in the ground.
 
 **Rock surroundings.** `RockSurroundings` runs after stone rocks:
 
@@ -2373,7 +2386,7 @@ These are not all architectural problems, but they are worth addressing before a
     
 - Mooshrooms, donkeys, mules and llamas herd. Herds of species without a shelter profile (wolves) no longer go into shelter mode at night.
     
-- Rocks use biome-weighted stone sets (grey, red, white, dark, sandy, red sandy), with mossy cobblestone driven by humidity and nearby water.
+- Rocks use biome-weighted stone sets (grey, red, white, dark, sandy, red sandy), with mossy cobblestone driven by humidity and nearby water, and a trace of ore in about one rock in 30.
     
 - The flower-patch palette roll in `VegetationFeature` is bounded.
     

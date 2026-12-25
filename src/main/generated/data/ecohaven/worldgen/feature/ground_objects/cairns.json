@@ -36,6 +36,14 @@
       "template": "ecohaven:ground_features/cairns/cairn_03",
       "variant": 3,
       "weight": 1
+    },
+    {
+      "biome": "",
+      "family": "cairn",
+      "material": "",
+      "template": "ecohaven:ground_features/cairns/cairn_04",
+      "variant": 4,
+      "weight": 1
     }
   ]
 }

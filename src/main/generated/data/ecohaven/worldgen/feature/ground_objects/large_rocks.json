@@ -28,6 +28,14 @@
       "template": "ecohaven:ground_features/large_rocks/large_rock_02",
       "variant": 2,
       "weight": 1
+    },
+    {
+      "biome": "",
+      "family": "large_rock",
+      "material": "",
+      "template": "ecohaven:ground_features/large_rocks/large_rock_03",
+      "variant": 3,
+      "weight": 1
     }
   ]
 }

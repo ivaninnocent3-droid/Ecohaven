@@ -97,6 +97,8 @@ public record GroundObjectFeature(
         // Never on top of / into another object or a tree trunk.
         BoundingBox box = template.getBoundingBox(settings, position);
         if (overlapsObject(level, box)) return false;
+        // Logs, wood piles, walls and bones only on level ground (they would float over a dip).
+        if (EcohavenGroundFeatureProfiles.flatOnly(category) && !ObjectFooting.isLevel(level, box)) return false;
 
         if (processors.isPresent()) {
             for (StructureProcessor processor : processors.get().value().list()) {
@@ -132,12 +134,21 @@ public record GroundObjectFeature(
                     waterProximity(level, origin),
                     chunkGenerator.getSeaLevel());
         }
-        // Stone objects sit in the ground on slopes instead of overhanging.
-        if (kind() == EcohavenGroundFeatureProfiles.MaterialKind.STONE) {
-            RockFooting.seat(level, box);
-        }
+        // Objects sit in the ground on slopes instead of overhanging: each
+        // column's lowest block is built down to the ground.
+        ObjectFooting.seat(level, box);
         // Rocks: gravel/coarse dirt around big ones, pebbles near small ones.
         if (selection.stoneSet() != null) {
+            // A trace of ore in some natural rocks (not cairns or walls), by the stone set.
+            if (category.equals("small_rocks") || category.equals("large_rocks") || category.equals("boulders")) {
+                RockOres.apply(level, random, box, selection.stoneSet());
+            }
+            // Moss carpets on the tops of stones that can't turn mossy themselves.
+            RockMoss.carpet(level, random, box, biome, selection.stoneSet(),
+                    EcohavenRockMaterialProfiles.mossCarpetChance(selection.rockProfile(), waterProximity(level, origin)));
+            // Ivy hanging on rock sides in wet biomes.
+            RockMoss.ivy(level, random, box, selection.stoneSet(),
+                    selection.rockProfile().humidity(), waterProximity(level, origin));
             switch (category) {
                 case "boulders" -> RockSurroundings.scatterAround(level, random,
                         box, 2,
@@ -308,7 +319,10 @@ public record GroundObjectFeature(
         } else if (kind == EcohavenGroundFeatureProfiles.MaterialKind.WOOD) {
             materials = material.isEmpty() ? Map.of() : Map.of(material, 1);
         } else {
-            materials = materialWeights;
+            // Wet biomes give cobblestone (the stone that turns mossy) a bigger share.
+            materials = stoneSet != null
+                    ? EcohavenRockMaterialProfiles.materialsFor(stoneSet, rockProfile)
+                    : materialWeights;
         }
         return new Selection(chosen, materials, rockProfile, stoneSet);
     }
