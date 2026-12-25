@@ -12,8 +12,8 @@ import net.minecraft.world.level.levelgen.RandomState;
 
 /**
  * How exposed a spot is to the open sea, from the biomes around it. Works on
- * any terrain: it only reads the generator's biome source (ocean, beach and
- * stony shore biomes), never blocks or heightmaps, so it can look past the
+ * any terrain: it only reads the generator's biome source (ocean, beach,
+ * stony shore and {@code #c:is_stony_shores} biomes such as Ecoscape's rock pools), never blocks or heightmaps, so it can look past the
  * chunks a feature may touch.
  *
  * Two measures:
@@ -74,6 +74,11 @@ public final class CoastalExposure {
     }
 
     private static final byte LAND = 1, SHORE = 2, OCEAN = 3;
+
+    /** Conventional tag for rocky shores, e.g. Ecoscape's rock pools (ocean-side too, so they count as shore). */
+    private static final net.minecraft.tags.TagKey<Biome> STONY_SHORES = net.minecraft.tags.TagKey.create(
+            net.minecraft.core.registries.Registries.BIOME,
+            net.minecraft.resources.Identifier.fromNamespaceAndPath("c", "is_stony_shores"));
 
     private CoastalExposure() {}
 
@@ -202,7 +207,7 @@ public final class CoastalExposure {
             if (biomeKeys[slot] == key) return biomeValues[slot];
             Holder<Biome> biome = biomes.getNoiseBiome(qx, seaQuartY, qz);
             byte kind = biome.is(BiomeTags.IS_OCEAN) ? OCEAN
-                    : biome.is(BiomeTags.IS_BEACH) || biome.is(Biomes.STONY_SHORE) ? SHORE
+                    : biome.is(BiomeTags.IS_BEACH) || biome.is(Biomes.STONY_SHORE) || biome.is(STONY_SHORES) ? SHORE
                     : LAND;
             biomeKeys[slot] = key;
             biomeValues[slot] = kind;

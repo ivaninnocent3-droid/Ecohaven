@@ -1878,6 +1878,8 @@ moss chance = min(0.80, humidity × 0.35 + waterProximity × 0.45)
 
 As rough averages: an open plains log gets moss on about 1 top in 10, a dark forest log on about 1 in 3 plus some mushrooms, and a swamp log by water can be fully covered.
 
+**Footing on slopes.** A template's bottom layer sits at the origin's height, so on a slope the downhill side of a rock used to hang over air. After a stone object (rock, boulder, cairn, ruined wall) is placed, `RockFooting` takes each column's lowest block in the object's box and fills down to solid ground with that stone's full block: a slab, stair or wall becomes its base block, so a granite slab gets granite under it. It fills at most 4 blocks, through air, plants, snow layers and water but never leaves or logs. Rocks therefore sit in the ground.
+
 **Rock surroundings.** `RockSurroundings` runs after stone rocks:
 
 - **Boulders** (ring 2) and **large rocks** (ring 1) get a ragged ring of gravel and coarse dirt around their footprint: 45% chance per cell at distance 1, 18% at distance 2. The gravel share is 0.45 + 0.45 × water proximity.
@@ -1918,7 +1920,7 @@ Relevant files: [`coast/CoastalExposure.java`](https://github.com/ivaninnocent3-
 
 On real exposed coasts, salt spray and wind keep trees back from the sea. The first strip, about 10–30 m deep, is scrub, heath, bracken and grass. Behind it, trees come back small and wind-cut, and they reach full size further inland. Estuaries and sheltered inlets keep trees right down to the water. Ecohaven copies this on any terrain, using only the biome source.
 
-**Exposure.** `CoastalExposure` classifies biomes at sea level as ocean (`#minecraft:is_ocean`), shore (`#minecraft:is_beach` or stony shore) or land. Two measures follow from this:
+**Exposure.** `CoastalExposure` classifies biomes at sea level as ocean (`#minecraft:is_ocean`), shore (`#minecraft:is_beach`, stony shore, or `#c:is_stony_shores`, which includes Ecoscape's rock pools) or land. Two measures follow from this:
 
 - **Openness** is the share of 16 rays, from the corners of a 16-block grid, that meet ocean within 96 blocks. It is interpolated between the corners. A straight open coast scores about 0.5 at the shoreline, while an estuary or a narrow inlet scores little. The exposure is `smoothstep(0.10, 0.40, openness)`.
 - **Distance** to the nearest ocean or shore biome is measured along 12 rays in 4-block steps, up to 64 blocks. It is only measured where the exposure is above zero. The band edges wander by up to ±5 blocks (8-block value noise), so they don't trace the biome border.

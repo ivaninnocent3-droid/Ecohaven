@@ -132,6 +132,10 @@ public record GroundObjectFeature(
                     waterProximity(level, origin),
                     chunkGenerator.getSeaLevel());
         }
+        // Stone objects sit in the ground on slopes instead of overhanging.
+        if (kind() == EcohavenGroundFeatureProfiles.MaterialKind.STONE) {
+            RockFooting.seat(level, box);
+        }
         // Rocks: gravel/coarse dirt around big ones, pebbles near small ones.
         if (selection.stoneSet() != null) {
             switch (category) {
